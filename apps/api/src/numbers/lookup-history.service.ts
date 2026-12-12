@@ -1,0 +1,78 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { ERROR_CODES, PROPOSED_RETENTION_DEFAULTS } from '@tracegh/constants';
+import type { CursorPageMeta, LookupHistoryItemDto } from '@tracegh/types';
+import { AppHttpException } from '../common/app-http.exception.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Opt-in lookup history: masked numbers only, owner-scoped, and kept for the proposed
+ * retention window (7 days). Expired rows are purged whenever history is written or read.
+ */
+@Injectable()
+export class LookupHistoryService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private cutoff(now = new Date()): Date {
+    return new Date(now.getTime() - PROPOSED_RETENTION_DEFAULTS.lookupHistoryDays * DAY_MS);
+  }
+
+  /** Deletes history older than the retention window for every user. */
+  async purgeExpired(now = new Date()): Promise<number> {
+    const result = await this.prisma.lookupHistory.deleteMany({
+      where: { createdAt: { lt: this.cutoff(now) } },
+    });
+    return result.count;
+  }
+
+  async record(
+    userId: string,
+    maskedNumber: string,
+    originalProvider: string | null,
+  ): Promise<void> {
+    await this.purgeExpired();
+    await this.prisma.lookupHistory.create({ data: { userId, maskedNumber, originalProvider } });
+  }
+
+  async list(
+    userId: string,
+    limit: number,
+    cursor?: string,
+  ): Promise<{ items: LookupHistoryItemDto[]; meta: CursorPageMeta }> {
+    await this.purgeExpired();
+    if (cursor) {
+      // A cursor must be one of the caller's own entries; never position on another user's row.
+      const owned = await this.prisma.lookupHistory.count({ where: { id: cursor, userId } });
+      if (owned === 0) {
+        throw new AppHttpException(
+          HttpStatus.BAD_REQUEST,
+          ERROR_CODES.VALIDATION_FAILED,
+          'Invalid cursor',
+        );
+      }
+    }
+    const rows = await this.prisma.lookupHistory.findMany({
+      where: { userId, createdAt: { gte: this.cutoff() } },
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        id: row.id,
+        maskedNumber: row.maskedNumber,
+        originalProvider: row.originalProvider,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      meta: { nextCursor: rows.length > limit && last ? last.id : null, limit },
+    };
+  }
+
+  async clear(userId: string): Promise<number> {
+    const result = await this.prisma.lookupHistory.deleteMany({ where: { userId } });
+    return result.count;
+  }
+}

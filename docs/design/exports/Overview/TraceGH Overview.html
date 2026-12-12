@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · Overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<style>
+:root,[data-theme="dark"]{
+  --bg:#061923;--sb:#081F2C;--surface:#102936;--inset:#0B2130;--border:#294451;--border-strong:#4A6676;
+  --primary:#1F7A4D;--primary-fg:#3CCB7F;--accent:#2472C0;--accent-fg:#5AA5EC;
+  --warning:#EAB308;--danger:#F87171;--danger-fill:#B91C1C;--text:#E2E8F0;--muted:#94A3B8;
+  --water:#051520;--land:#0E2A38;--land-stroke:#2F5163;--city:#94A3B8;--skel:#18384A;
+  color-scheme:dark;
+}
+[data-theme="light"]{
+  --bg:#F1F5F7;--sb:#E6EEF1;--surface:#FFFFFF;--inset:#F4F7F9;--border:#CBD5E1;--border-strong:#8394A8;
+  --primary:#166534;--primary-fg:#166534;--accent:#1D4ED8;--accent-fg:#1D4ED8;
+  --warning:#A16207;--danger:#B91C1C;--danger-fill:#B91C1C;--text:#102936;--muted:#475569;
+  --water:#D5E3EB;--land:#F8FAFB;--land-stroke:#A3B5C2;--city:#475569;--skel:#E2E8F0;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 Inter,system-ui,sans-serif;font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased}
+a{color:var(--accent-fg);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-fg);outline-offset:2px;border-radius:6px}
+[data-lucide]{width:16px;height:16px;flex:none;stroke-width:1.75}
+svg.lucide{width:16px;height:16px;flex:none;stroke-width:1.75}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* shell */
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.sb{background:var(--sb);border-right:1px solid var(--border);display:flex;flex-direction:column;gap:12px;padding:12px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 4px 6px}
+.mark{width:32px;height:32px;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.brand b{display:block;font-size:15px;letter-spacing:-.01em}
+.brand small{display:block;color:var(--muted);font-size:11px}
+.sb-toggle{margin-left:auto}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav h3,.lyrs h3{margin:8px 6px 4px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.nav-i{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:6px;color:var(--text);border:1px solid transparent;text-decoration:none!important}
+.nav-i:hover{background:color-mix(in oklab,var(--text) 7%,transparent)}
+.nav-i[aria-current="page"]{background:color-mix(in oklab,var(--primary) 26%,transparent);border-color:color-mix(in oklab,var(--primary-fg) 45%,transparent);color:var(--primary-fg);font-weight:600}
+.lyrs{display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--border);padding-top:6px}
+.lyr{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 8px;border-radius:6px;cursor:pointer;font-size:12px}
+.lyr:hover{background:color-mix(in oklab,var(--text) 6%,transparent)}
+.lyr input{position:absolute;opacity:0;pointer-events:none}
+.box{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border-strong);display:grid;place-items:center;flex:none}
+.box svg{width:12px;height:12px;stroke-width:3;opacity:0;color:#fff}
+.lyr input:checked+.box{background:var(--primary);border-color:var(--primary)}
+.lyr input:checked+.box svg{opacity:1}
+.lyr input:focus-visible+.box{outline:2px solid var(--accent-fg);outline-offset:2px}
+.lyr.off{color:var(--muted);cursor:not-allowed}
+.lyr.off .box{border-style:dashed;opacity:.6}
+.lyr .note{margin-left:auto;display:flex}
+.sb-foot{margin-top:auto;border-top:1px solid var(--border);padding:10px 6px 2px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.sb-foot b{color:var(--text);font-weight:500}
+.collapsed-only{display:none}
+
+/* collapsed rail */
+.app.collapsed{grid-template-columns:64px minmax(0,1fr)}
+.app.collapsed .sb{padding:12px 8px;align-items:center}
+.app.collapsed .lbl,.app.collapsed .brand-txt,.app.collapsed .lyrs,.app.collapsed .sb-foot .full,.app.collapsed .nav h3{display:none}
+.app.collapsed .nav-i{justify-content:center;padding:0;width:44px;min-height:40px}
+.app.collapsed .brand{flex-direction:column;padding:2px 0 6px}
+.app.collapsed .sb-toggle{margin:0}
+.app.collapsed .collapsed-only{display:flex}
+.app.collapsed .nav-sep{display:block;height:1px;background:var(--border);margin:6px 8px}
+.nav-sep{display:none}
+
+/* main */
+.main{display:flex;flex-direction:column;gap:12px;padding:12px 16px 20px;min-width:0}
+.sharebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:color-mix(in oklab,var(--primary) 22%,var(--surface));border:1px solid color-mix(in oklab,var(--primary-fg) 50%,transparent);border-radius:8px;padding:6px 8px 6px 12px;position:sticky;top:8px;z-index:20}
+.sharebar .dot{width:8px;height:8px;border-radius:50%;background:var(--primary-fg);box-shadow:0 0 0 3px color-mix(in oklab,var(--primary-fg) 30%,transparent)}
+.sharebar strong{font-weight:600}
+.sharebar .meta{color:var(--muted)}
+.sharebar .btn{margin-left:auto}
+.offline{display:flex;align-items:center;gap:8px;background:color-mix(in oklab,var(--warning) 14%,var(--surface));border:1px solid color-mix(in oklab,var(--warning) 50%,transparent);border-radius:8px;padding:8px 12px}
+.offline svg{color:var(--warning)}
+.hdr{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.hdr h1{margin:0;font-size:20px;line-height:28px;letter-spacing:-.015em;font-weight:600}
+.hdr p{margin:0;color:var(--muted)}
+.hdr .right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+.btn.menu-btn{display:none}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;min-width:36px;padding:0 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--border-strong);background:color-mix(in oklab,var(--text) 5%,var(--surface))}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:color-mix(in oklab,var(--primary) 85%,#000)}
+.btn.outline-g{border-color:color-mix(in oklab,var(--primary-fg) 55%,transparent);color:var(--primary-fg);background:color-mix(in oklab,var(--primary) 14%,var(--surface))}
+.btn.danger{background:var(--danger-fill);border-color:var(--danger-fill);color:#fff}
+.btn.danger-o{border-color:color-mix(in oklab,var(--danger) 55%,transparent);color:var(--danger);background:transparent}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:color-mix(in oklab,var(--text) 7%,transparent)}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.icon{padding:0;width:36px}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px;align-items:center;min-height:78px}
+.kpi .ic{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;grid-row:span 3;align-self:start}
+.kpi .ic svg{width:18px;height:18px}
+.t-acc{background:color-mix(in oklab,var(--accent-fg) 16%,transparent);color:var(--accent-fg)}
+.t-pri{background:color-mix(in oklab,var(--primary-fg) 16%,transparent);color:var(--primary-fg)}
+.t-warn{background:color-mix(in oklab,var(--warning) 16%,transparent);color:var(--warning)}
+.t-mut{background:color-mix(in oklab,var(--muted) 16%,transparent);color:var(--muted)}
+.t-dan{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}
+.kpi .lab{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);min-width:0}
+.kpi .lab span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi .val{font-size:24px;line-height:28px;font-weight:600;letter-spacing:-.02em}
+.kpi .val small{font-size:13px;color:var(--muted);font-weight:500}
+.kpi .d{font-size:11px;color:var(--muted)}
+.kpi .d.up{color:var(--primary-fg)}
+.tag{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 5px;line-height:16px;flex:none}
+
+/* panels */
+.mid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;height:500px}
+.rail{display:grid;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr);gap:10px;min-height:0}
+.bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.ph{display:flex;align-items:flex-start;gap:8px;padding:10px 12px 6px}
+.ph h2{margin:0;font-size:13px;font-weight:600}
+.ph p{margin:0;font-size:11px;color:var(--muted)}
+.ph .act{margin-left:auto;display:flex;gap:6px;align-items:center}
+.pb{padding:4px 12px 12px;min-height:0;flex:1;overflow:auto}
+
+/* map */
+.mapwrap{position:relative;flex:1;min-height:0;margin:0 8px;border-radius:6px;overflow:hidden;background:var(--water);border:1px solid var(--border)}
+#map{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#map:active{cursor:grabbing}
+.region{fill:var(--land);stroke:var(--land-stroke);stroke-width:.8;vector-effect:non-scaling-stroke;transition:fill .15s}
+.region:hover{stroke:var(--accent-fg);stroke-width:1.5}
+.mctl{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:6px}
+.mgrp{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.mgrp button{width:32px;height:32px;display:grid;place-items:center;border:0;background:transparent;cursor:pointer;color:var(--text)}
+.mgrp button+button{border-top:1px solid var(--border)}
+.mgrp button:hover{background:color-mix(in oklab,var(--text) 8%,transparent)}
+.legend{position:absolute;right:8px;bottom:8px;background:color-mix(in oklab,var(--surface) 92%,transparent);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px;display:grid;gap:4px;max-width:210px}
+.legend b{font-size:11px;font-weight:600;margin-bottom:2px}
+.lg{display:flex;align-items:center;gap:8px}
+.sw{width:14px;height:10px;border-radius:2px;flex:none}
+.scale{position:absolute;left:52px;bottom:8px;font-size:10px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.scale i{display:block;height:5px;border:1.5px solid var(--muted);border-top:0}
+.attr{font-size:10px;color:var(--muted);padding:5px 12px 8px;display:flex;gap:8px;flex-wrap:wrap}
+.mapnote{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 120px)}
+.pt-card{position:absolute;left:52px;top:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;width:230px;font-size:12px;display:grid;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.pt-card .row{display:flex;justify-content:space-between;gap:8px}
+.pt-card .row span:first-child{color:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:11px;white-space:nowrap;z-index:5}
+.maplbl{font:500 10.5px Inter,sans-serif;fill:var(--city);paint-order:stroke;stroke:var(--water);stroke-width:3px;stroke-linejoin:round}
+.ptlbl{font:600 11px Inter,sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round}
+
+/* sessions & lists */
+.sess{border:1px solid var(--border);border-radius:6px;padding:8px 10px;display:grid;gap:6px;background:var(--inset)}
+.sess+.sess{margin-top:8px}
+.sess .top{display:flex;gap:8px;align-items:center}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;flex:none;background:color-mix(in oklab,var(--accent-fg) 20%,transparent);color:var(--accent-fg)}
+.sess .who{min-width:0;flex:1}
+.sess .who b{display:block;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess .who span{color:var(--muted);font-size:11px}
+.sess .bot{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.sess .bot .btn{margin-left:auto}
+.cd{font-weight:600;color:var(--text)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:0 7px;height:20px;border-radius:10px;border:1px solid currentColor;white-space:nowrap}
+.badge svg{width:12px;height:12px}
+.b-pri{color:var(--primary-fg);background:color-mix(in oklab,var(--primary-fg) 12%,transparent)}
+.b-warn{color:var(--warning);background:color-mix(in oklab,var(--warning) 12%,transparent)}
+.b-dan{color:var(--danger);background:color-mix(in oklab,var(--danger) 12%,transparent)}
+.b-mut{color:var(--muted);background:color-mix(in oklab,var(--muted) 12%,transparent)}
+.b-acc{color:var(--accent-fg);background:color-mix(in oklab,var(--accent-fg) 12%,transparent)}
+.list{display:flex;flex-direction:column}
+.li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid color-mix(in oklab,var(--border) 60%,transparent)}
+.li:last-child{border-bottom:0}
+.li .ic{width:28px;height:28px;border-radius:6px;display:grid;place-items:center}
+.li .ic svg{width:15px;height:15px}
+.li b{display:block;font-weight:500;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li span{font-size:11px;color:var(--muted)}
+.li time{font-size:11px;color:var(--muted);white-space:nowrap}
+.unread b::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent-fg);margin-left:6px;vertical-align:middle}
+
+/* charts */
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(0,118px) minmax(0,1fr) 30px;gap:8px;align-items:center;font-size:12px}
+.bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:10px;border-radius:3px;background:color-mix(in oklab,var(--muted) 14%,transparent);overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:3px}
+.bar .v{text-align:right;font-weight:600}
+.axis{display:grid;grid-template-columns:minmax(0,118px) minmax(0,1fr) 30px;gap:8px;font-size:10px;color:var(--muted);margin-top:2px}
+.axis div{display:flex;justify-content:space-between}
+.donut{display:flex;gap:14px;align-items:center}
+.donut svg{flex:none}
+.dleg{display:grid;gap:6px;font-size:12px;flex:1;min-width:0}
+.dleg .r{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.dleg .r svg{width:13px;height:13px}
+.dleg .p{color:var(--muted);width:32px;text-align:right}
+.stack{display:none;height:14px;border-radius:4px;overflow:hidden;margin-bottom:10px}
+.stack i{display:block;height:100%}
+.foot-link{margin-top:6px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+
+/* states */
+.empty,.err{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:14px 8px;color:var(--muted);height:100%;min-height:120px}
+.empty .eic,.err .eic{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:color-mix(in oklab,var(--muted) 14%,transparent)}
+.err .eic{background:color-mix(in oklab,var(--danger) 14%,transparent);color:var(--danger)}
+.empty b,.err b{color:var(--text);font-weight:600}
+.empty p,.err p{margin:0;max-width:260px;font-size:12px}
+.err code{font:11px ui-monospace,Menlo,monospace;background:var(--inset);border:1px solid var(--border);border-radius:4px;padding:1px 6px;color:var(--text)}
+.sk{background:var(--skel);border-radius:4px;position:relative;overflow:hidden}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--text) 6%,transparent),transparent);animation:sh 1.4s infinite}
+@keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+/* overlay */
+.scrim{position:fixed;inset:0;background:rgba(2,10,15,.6);display:grid;place-items:center;z-index:60;padding:16px}
+.scrim[hidden]{display:none}
+.dlg{background:var(--surface);border:1px solid var(--border);border-radius:8px;width:min(420px,100%);padding:16px;display:grid;gap:10px}
+.dlg h2{margin:0;font-size:16px}
+.dlg p{margin:0;color:var(--muted)}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:70;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+.toast svg{color:var(--primary-fg)}
+.drawer-scrim{display:none}
+.proto{position:fixed;right:12px;bottom:12px;z-index:50;background:var(--surface);border:1px dashed var(--border-strong);border-radius:8px;padding:6px 8px;display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
+.proto select{font:inherit;color:var(--text);background:var(--inset);border:1px solid var(--border);border-radius:4px;height:26px}
+
+/* responsive */
+@media (max-width:1279px){
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mid{grid-template-columns:minmax(0,1fr);height:auto}
+  .mid>.panel:first-child{height:460px}
+  .rail{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}
+  .rail .panel{min-height:280px}
+  .bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:767px){
+  .app,.app.collapsed{grid-template-columns:minmax(0,1fr)}
+  .sb{position:fixed;left:0;top:0;bottom:0;width:280px;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.4)}
+  .app.drawer .sb{transform:none}
+  .app.drawer .drawer-scrim{display:block;position:fixed;inset:0;background:rgba(2,10,15,.55);z-index:25}
+  .sb-toggle{display:none}
+  .btn.menu-btn{display:inline-flex}
+  .main{padding:10px 12px 72px}
+  .hdr .right{margin-left:0;width:100%}
+  .hdr .right .chip{flex:1}
+  .nav-i,.lyr{min-height:44px}
+  .btn{height:44px;min-width:44px}.btn.sm{height:36px}.btn.icon{width:44px}
+  .mgrp button{width:44px;height:44px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi .val{font-size:22px}
+  .mid>.panel:first-child{height:auto}
+  .mapwrap{height:360px;flex:none}
+  .rail{grid-template-columns:minmax(0,1fr)}
+  .bottom{grid-template-columns:minmax(0,1fr)}
+  .legend{max-width:160px;padding:6px 8px}
+  .scale{left:60px}
+  .donut svg{display:none}.stack{display:flex}
+  .proto{left:12px;right:12px;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-theme="dark">
+<a class="sr" href="#main">Skip to content</a>
+<div class="app" id="app">
+  <aside class="sb" id="sb" aria-label="Primary">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">T</div>
+      <div class="brand-txt"><b>TraceGH</b><small>Lookup · Safety · Consent</small></div>
+      <button class="btn ghost icon sb-toggle" id="sbToggle" aria-label="Collapse sidebar" aria-expanded="true"><i data-lucide="panel-left-close"></i></button>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-i" href="#" aria-current="page" title="Overview"><i data-lucide="layout-dashboard"></i><span class="lbl">Overview</span></a>
+      <a class="nav-i" href="#" title="Phone Lookup"><i data-lucide="search"></i><span class="lbl">Phone Lookup</span></a>
+      <a class="nav-i" href="#" title="Live Tracking"><i data-lucide="radio"></i><span class="lbl">Live Tracking</span></a>
+      <a class="nav-i" href="#" title="My Devices"><i data-lucide="smartphone"></i><span class="lbl">My Devices</span></a>
+      <a class="nav-i" href="#" title="Location History"><i data-lucide="history"></i><span class="lbl">Location History</span></a>
+      <a class="nav-i" href="#" title="Fraud Intelligence"><i data-lucide="shield-alert"></i><span class="lbl">Fraud Intelligence</span></a>
+      <a class="nav-i" href="#" title="Telecom Lab"><i data-lucide="flask-conical"></i><span class="lbl">Telecom Lab</span></a>
+      <a class="nav-i" href="#" title="Reports"><i data-lucide="flag"></i><span class="lbl">Reports</span></a>
+      <a class="nav-i" href="#" title="Settings"><i data-lucide="settings"></i><span class="lbl">Settings</span></a>
+      <div id="adminGrp" hidden>
+        <div class="nav-sep"></div>
+        <h3>Admin</h3>
+        <a class="nav-i" href="#" title="Moderation"><i data-lucide="shield-check"></i><span class="lbl">Moderation</span></a>
+        <a class="nav-i" href="#" title="Audit logs"><i data-lucide="scroll-text"></i><span class="lbl">Audit logs</span></a>
+      </div>
+      <div class="nav-sep"></div>
+      <button class="nav-i collapsed-only" id="lyrExpand" title="Map layers" style="background:none;cursor:pointer"><i data-lucide="layers"></i></button>
+    </nav>
+    <div class="lyrs" role="group" aria-labelledby="lyrH">
+      <h3 id="lyrH">Map layers</h3>
+      <label class="lyr"><input type="checkbox" data-layer="regions" checked><span class="box"><i data-lucide="check"></i></span>Ghana regions</label>
+      <label class="lyr off" title="Unavailable: no free licensed road data in this demo basemap"><input type="checkbox" disabled><span class="box"></span>Roads<span class="note"><i data-lucide="lock" style="width:12px;height:12px"></i></span></label>
+      <label class="lyr"><input type="checkbox" data-layer="shared" checked><span class="box"><i data-lucide="check"></i></span>Shared locations (authorized)</label>
+      <label class="lyr"><input type="checkbox" data-layer="acc" checked><span class="box"><i data-lucide="check"></i></span>Accuracy circles</label>
+      <label class="lyr"><input type="checkbox" data-layer="trails" checked><span class="box"><i data-lucide="check"></i></span>Opted-in trails</label>
+      <label class="lyr"><input type="checkbox" data-layer="agg" checked><span class="box"><i data-lucide="check"></i></span>Report aggregates (10+)</label>
+      <label class="lyr off" title="Unavailable: no free licensed imagery source"><input type="checkbox" disabled><span class="box"></span>Satellite<span class="note"><i data-lucide="lock" style="width:12px;height:12px"></i></span></label>
+      <label class="lyr off" title="Unavailable: no free licensed imagery source"><input type="checkbox" disabled><span class="box"></span>Terrain<span class="note"><i data-lucide="lock" style="width:12px;height:12px"></i></span></label>
+    </div>
+    <div class="sb-foot">
+      <div class="full">Data: <b>NCA numbering plan (Nov 2021)</b> · Demo data</div>
+      <div class="full">Last updated<br><b id="updated"></b></div>
+    </div>
+  </aside>
+  <div class="drawer-scrim" id="drawerScrim"></div>
+
+  <main class="main" id="main">
+    <div class="sharebar" id="sharebar" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <i data-lucide="radio"></i>
+      <span><strong>Sharing with Ama</strong> · <span id="sbCd" class="cd">52 min left</span> <span class="meta">· Galaxy A14 · Live + history</span></span>
+      <button class="btn danger sm" data-stop="out"><i data-lucide="square"></i>Stop sharing</button>
+    </div>
+    <div class="offline" id="offline" hidden role="status"><i data-lucide="wifi-off"></i><span><b>You're offline.</b> Showing cached, non-sensitive information only. Shared locations are hidden until you reconnect.</span></div>
+
+    <header class="hdr">
+      <button class="btn icon menu-btn" id="menuBtn" aria-label="Open navigation" aria-controls="sb" aria-expanded="false"><i data-lucide="menu"></i></button>
+      <div>
+        <h1>Overview</h1>
+        <p>Your lookups, consented sharing and safety signals · Demo data</p>
+      </div>
+      <div class="right">
+        <span class="chip"><i data-lucide="calendar"></i><span id="today"></span></span>
+        <button class="btn icon" id="themeBtn" aria-label="Switch to light theme"><i data-lucide="sun"></i></button>
+        <button class="btn outline-g"><i data-lucide="sliders-horizontal"></i>Filters</button>
+      </div>
+    </header>
+
+    <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+    <section class="mid">
+      <div class="panel" id="mapPanel">
+        <div class="ph">
+          <div><h2>Ghana · authorized shared locations</h2><p>Only devices whose owners consented to share with you. Phone numbers are never placed on this map.</p></div>
+          <div class="act"><span class="tag">Demo</span></div>
+        </div>
+        <div class="mapwrap" id="mapwrap">
+          <svg id="map" role="img" aria-label="Map of Ghana's 16 regions with authorized shared device locations"></svg>
+          <div class="mctl">
+            <div class="mgrp">
+              <button id="zIn" aria-label="Zoom in" title="Zoom in"><i data-lucide="plus"></i></button>
+              <button id="zOut" aria-label="Zoom out" title="Zoom out"><i data-lucide="minus"></i></button>
+            </div>
+            <div class="mgrp">
+              <button id="zNorth" aria-label="Reset bearing to north" title="Reset bearing (north up)"><i data-lucide="compass"></i></button>
+              <button id="zHome" aria-label="Reset view to Ghana" title="Reset to Ghana"><i data-lucide="house"></i></button>
+              <button id="zFull" aria-label="Toggle fullscreen map" title="Fullscreen"><i data-lucide="maximize"></i></button>
+            </div>
+          </div>
+          <div class="scale" id="scale" aria-hidden="true"><i></i><span></span></div>
+          <div class="legend" id="legend" aria-label="Legend"></div>
+          <div id="mapOverlay"></div>
+        </div>
+        <div class="attr">
+          <span>Boundaries © <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a> (CC BY-SA 2.0)</span>
+          <span>· Locations: synthetic demo sessions</span>
+          <span>· Report regions are volunteered by reporters, never derived from number prefixes</span>
+        </div>
+      </div>
+      <div class="rail">
+        <section class="panel">
+          <div class="ph"><div><h2>Active sharing</h2><p>Consented sessions · stop any time</p></div><div class="act"><a href="#" class="foot-link">Manage</a></div></div>
+          <div class="pb" id="pShare"></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><div><h2>Recent activity</h2><p>Your account · Africa/Accra time</p></div></div>
+          <div class="pb" id="pAct"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="bottom">
+      <section class="panel">
+        <div class="ph"><div><h2>Original allocation of my lookups</h2><p>Not current carrier · NCA-NNP-2021-11</p></div><div class="act"><span class="tag">Demo</span></div></div>
+        <div class="pb" id="pAlloc"></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><div><h2>Moderated report categories</h2><p>Platform-wide · approved reports</p></div><div class="act"><span class="tag">Demo</span></div></div>
+        <div class="pb" id="pCat"></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><div><h2>Report signals in my lookups</h2><p>Last 7 days · allegations, not proof</p></div><div class="act"><span class="tag">Demo</span></div></div>
+        <div class="pb" id="pSig"></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><div><h2>Recent alerts</h2><p>Safe events only · no locations</p></div></div>
+        <div class="pb" id="pAlerts"></div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="dlg" hidden>
+  <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgD">
+    <h2 id="dlgT">Stop sharing with Ama?</h2>
+    <p id="dlgD">Ama will immediately stop seeing Galaxy A14's location. Saved history follows your retention setting. You can start a new session later.</p>
+    <div class="acts"><button class="btn" id="dlgCancel">Keep sharing</button><button class="btn danger" id="dlgOk"><i data-lucide="square"></i>Stop sharing</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"><i data-lucide="circle-check"></i><span id="toastT"></span></div>
+
+<div class="proto" aria-label="Prototype controls">
+  <span>Preview</span>
+  <select id="stateSel" aria-label="Screen state">
+    <option value="default">Default</option><option value="new">New user (empty)</option><option value="noshares">No active shares</option><option value="loading">Loading</option><option value="error">API error</option><option value="offline">Offline</option>
+  </select>
+  <select id="roleSel" aria-label="Role"><option>User</option><option>Moderator</option><option>Admin</option></select>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TZ='Africa/Accra';
+const fmtT=d=>new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(d);
+const now=new Date();
+$('#today').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,day:'numeric',month:'short',year:'numeric'}).format(now);
+$('#updated').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(now)+' GMT (Africa/Accra)';
+
+const S={state:'default',sharingOut:true,layers:{regions:1,shared:1,acc:1,trails:1,agg:1},sel:null};
+const t0=Date.now();
+const sessions=[
+  {id:'out',dir:'out',ini:'AO',who:'Galaxy A14 → Ama Owusu',sub:'You are sharing · Live + history',ends:t0+52*60e3,status:'active',lat:5.556,lon:-0.182,acc:12,cap:t0-8e3,label:'My Galaxy A14'},
+  {id:'kofi',dir:'in',ini:'KM',who:'Kofi Mensah · Pixel 7',sub:'Shared with you · Live + history',ends:t0+(108*60+12)*1e3,status:'active',lat:6.688,lon:-1.624,acc:18,cap:t0-12e3,label:'Kofi · Pixel 7',
+   trail:[[-1.47,6.72],[-1.50,6.715],[-1.53,6.705],[-1.565,6.70],[-1.59,6.695],[-1.624,6.688]]},
+  {id:'esi',dir:'in',ini:'EA',who:'Esi Asante · iPhone 12',sub:'Shared with you · Live only',ends:t0+(31*60)*1e3,status:'stale',lat:5.105,lon:-1.247,acc:45,cap:t0-6*60e3,label:'Esi · iPhone 12'}
+];
+const visibleSessions=()=>{if(['new','noshares','offline','loading','error'].includes(S.state))return [];return sessions.filter(s=>s.id!=='out'||S.sharingOut)};
+
+const ic=(n,cls='')=>`<i data-lucide="${n}" ${cls?`class="${cls}"`:''}></i>`;
+const ago=ms=>{const s=Math.round(ms/1e3);return s<60?`${s} s ago`:`${Math.round(s/60)} min ago`};
+const cd=ms=>{if(ms<=0)return 'Expired';const m=Math.floor(ms/60e3),s=Math.floor(ms%60e3/1e3);if(RM)return m>=60?`${Math.floor(m/60)} h ${m%60} min left`:`${m} min left`;return m>=60?`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}:${String(s).padStart(2,'0')} left`:`${m}:${String(s).padStart(2,'0')} left`};
+const skel=(rows=4)=>`<div style="display:grid;gap:10px;padding-top:6px">${Array.from({length:rows},(_,i)=>`<div class="sk" style="height:12px;width:${90-i*12}%"></div>`).join('')}</div>`;
+const errBox=(id)=>`<div class="err"><div class="eic">${ic('triangle-alert')}</div><b>Couldn't load this panel</b><p>The server returned an error. Your data is safe.</p><code>Request ID ${id}</code><button class="btn sm" onclick="setState('default')">${ic('refresh-cw')}Retry</button></div>`;
+const emptyBox=(icon,t,p,cta)=>`<div class="empty"><div class="eic">${ic(icon)}</div><b>${t}</b><p>${p}</p>${cta?`<button class="btn sm outline-g">${cta}</button>`:''}</div>`;
+
+function renderKPIs(){
+  const st=S.state,isNew=st==='new';
+  const out=S.sharingOut&&!['new','noshares'].includes(st);
+  const k=[
+    {i:'search',t:'t-acc',l:'My lookups (7 days)',v:isNew?'0':'27',d:isNew?'No lookups yet':'▲ 6 vs prev. 7 days',up:!isNew},
+    {i:'history',t:'t-pri',l:'Saved history',v:isNew?'0':'9',d:'Masked · kept 7 days'},
+    {i:'smartphone',t:'t-acc',l:'Enrolled devices',v:isNew?'0':'2',d:isNew?'Enroll this device':'Last seen 2 min ago'},
+    {i:'radio',t:'t-pri',l:'Active shares',v:(isNew||st==='noshares')?'0':String(2+(out?1:0)),d:(isNew||st==='noshares')?'Nothing shared':`${out?1:0} sharing · 2 viewing`},
+    {i:'flag',t:'t-warn',l:'My reports',v:isNew?'0':'1<small> / 3</small>',d:'Pending / approved'},
+    {i:'bell',t:'t-mut',l:'Unread alerts',v:isNew?'0':'3',d:'Since last visit'}];
+  $('#kpis').innerHTML=k.map(x=>st==='loading'
+    ?`<div class="kpi"><div class="ic sk"></div><div class="sk" style="height:10px;width:70%"></div><div class="sk" style="height:22px;width:40%"></div><div class="sk" style="height:8px;width:60%"></div></div>`
+    :`<div class="kpi"><div class="ic ${x.t}">${ic(x.i)}</div><div class="lab"><span>${x.l}</span><span class="tag">Demo</span></div><div class="val">${st==='error'?'—':x.v}</div><div class="d ${x.up&&st!=='error'?'up':''}">${st==='error'?'Unavailable':x.d}</div></div>`).join('');
+}
+
+function renderShare(){
+  const el=$('#pShare');const st=S.state;
+  if(st==='loading')return el.innerHTML=skel(5);
+  if(st==='error')return el.innerHTML=errBox('req_7f3a9c21e0');
+  if(st==='offline')return el.innerHTML=emptyBox('wifi-off','Sharing details hidden offline','Reconnect to see live sessions. You can still stop sharing from the top bar once online.');
+  const ss=visibleSessions();
+  if(!ss.length)return el.innerHTML=emptyBox('radio','No active sharing',st==='new'?'Enroll a device first, then share with one named person for a fixed time.':'Share a device with one named person for a fixed time. Both of you must agree.',st==='new'?'Enroll this device':'Share location');
+  el.innerHTML=ss.map(s=>{
+    const stale=s.status==='stale';
+    const badge=stale?`<span class="badge b-warn">${ic('clock')}Stale</span>`:`<span class="badge b-pri">${ic('circle-dot')}Active</span>`;
+    const line=stale?`Last update ${ago(Date.now()-s.cap)}, not live`:`Captured ${fmtT(new Date(s.cap))} (<span data-ago="${s.cap}">${ago(Date.now()-s.cap)}</span>) · ±${s.acc} m`;
+    const btn=s.dir==='out'?`<button class="btn danger-o sm" data-stop="out">${ic('square')}Stop sharing</button>`:`<button class="btn ghost sm" data-leave="${s.id}">Stop viewing</button>`;
+    return `<div class="sess"><div class="top"><span class="av" ${s.dir==='out'?'style="background:color-mix(in oklab,var(--primary-fg) 20%,transparent);color:var(--primary-fg)"':''}>${s.ini}</span><div class="who"><b>${s.who}</b><span>${s.sub}</span></div>${badge}</div>
+      <div class="bot"><span>${line}</span></div>
+      <div class="bot">${ic('timer')}<span class="cd" data-ends="${s.ends}">${cd(s.ends-Date.now())}</span>${btn}</div></div>`}).join('');
+}
+
+function renderAct(){
+  const el=$('#pAct'),st=S.state;
+  if(st==='loading')return el.innerHTML=skel(5);
+  if(st==='error')return el.innerHTML=errBox('req_7f3a9c21e1');
+  if(st==='new')return el.innerHTML=emptyBox('activity','No activity yet','Lookups, reports and sharing events will appear here.','Look up a number');
+  const a=[
+    ['search','t-acc','Looked up +233 24 *** **00','Original allocation: MTN Ghana · Not saved','14:02'],
+    ['user-check','t-pri','Ama Owusu accepted your invitation','Galaxy A14 · 1 h · Live + history','13:58'],
+    ['circle-check','t-pri','Report R-1042 approved','Mobile money scam · 020 *** **00','11:20'],
+    ['log-in','t-mut','New sign-in','Chrome on Windows · Accra (approx. from IP)','09:41'],
+    ['search','t-acc','Looked up 059 *** **00','Original allocation: Unknown · Saved','Yesterday']];
+  el.innerHTML=`<div class="list">${a.map(x=>`<div class="li"><div class="ic ${x[1]}">${ic(x[0])}</div><div style="min-width:0"><b>${x[2]}</b><span>${x[3]}</span></div><time>${x[4]}</time></div>`).join('')}</div>`;
+}
+
+function bars(rows,color,max,ticks){
+  return `<div class="bars">${rows.map(r=>`<div class="bar"><span class="n" title="${r[0]}">${r[0]}</span><span class="tr" role="img" aria-label="${r[0]}: ${r[1]}"><i style="width:${r[1]/max*100}%;background:${r[2]||color}"></i></span><span class="v">${r[1]}</span></div>`).join('')}</div>
+  <div class="axis"><span></span><div>${ticks.map(t=>`<span>${t}</span>`).join('')}</div><span></span></div>`;
+}
+function renderCharts(){
+  const st=S.state;
+  const ids=['#pAlloc','#pCat','#pSig','#pAlerts'];
+  if(st==='loading'){ids.forEach(i=>$(i).innerHTML=skel(6));return}
+  if(st==='error'){ids.forEach((i,n)=>$(i).innerHTML=errBox('req_7f3a9c21e'+(2+n)));return}
+  const isNew=st==='new';
+  $('#pAlloc').innerHTML=isNew?emptyBox('bar-chart-3','No lookups yet','Original allocation of numbers you look up will be summarised here.'):
+    bars([['MTN Ghana',14],['Ghana Telecom',5],['Airtel Ghana Ltd',3],['Millicom Ghana Ltd.',2],['GLO Mobile Ghana',1],['Unknown',2,'var(--muted)']],'var(--accent-fg)',15,[0,5,10,15])+
+    `<p style="margin:8px 0 0;font-size:11px;color:var(--muted)">Range assignee per NCA Nov 2021. Numbers can be ported.</p>`;
+  $('#pCat').innerHTML=bars([['Mobile money scam',412],['Impersonation',188],['Phishing SMS or link',156],['Fake prize or lottery',121],['Investment scam',64],['Other',39]],'var(--primary-fg)',450,[0,150,300,450]);
+  const sig=[['No reports',19,'var(--primary-fg)','circle-check'],['Limited reports',5,'var(--warning)','info'],['Multiple moderated reports',2,'var(--danger)','triangle-alert'],['Unavailable',1,'var(--muted)','circle-help']];
+  const tot=sig.reduce((a,b)=>a+b[1],0);
+  if(isNew){$('#pSig').innerHTML=emptyBox('pie-chart','No signals yet','Report signal labels for your lookups will appear here.')}
+  else{
+    const arc=d3.arc().innerRadius(36).outerRadius(54).padAngle(.02);
+    const pie=d3.pie().sort(null).value(d=>d[1])(sig);
+    $('#pSig').innerHTML=`<div class="stack" role="img" aria-label="Report signal share">${sig.map(s=>`<i style="width:${s[1]/tot*100}%;background:${s[2]}"></i>`).join('')}</div>
+    <div class="donut"><svg width="116" height="116" viewBox="-58 -58 116 116" role="img" aria-label="Donut chart: ${sig.map(s=>s[0]+' '+s[1]).join(', ')}">${pie.map(p=>`<path d="${arc(p)}" fill="${p.data[2]}"></path>`).join('')}<text text-anchor="middle" y="-2" style="font:600 18px Inter;fill:var(--text)">${tot}</text><text text-anchor="middle" y="13" style="font:10px Inter;fill:var(--muted)">lookups</text></svg>
+    <div class="dleg">${sig.map(s=>`<div class="r"><span style="color:${s[2]};display:flex">${ic(s[3])}</span><span>${s[0]}</span><b>${s[1]}</b><span class="p">${Math.round(s[1]/tot*100)}%</span></div>`).join('')}</div></div>`;
+  }
+  $('#pAlerts').innerHTML=isNew?emptyBox('bell','No alerts','We\'ll notify you about report reviews, invitations and new sign-ins.'):
+   `<div class="list">${[
+    ['circle-check','t-pri','Report R-1042 reviewed','Approved by moderation','12 Dec',1],
+    ['user-plus','t-acc','Share invitation from Kofi','Pixel 7 · Live + history · accepted','12 Dec',1],
+    ['circle-stop','t-mut','Sharing ended','Galaxy A14 → Yaw · expired','11 Dec',1],
+    ['log-in','t-warn','New sign-in','Chrome on Windows','11 Dec',0]].map(x=>`<div class="li ${x[5]?'unread':''}"><div class="ic ${x[1]}">${ic(x[0])}</div><div style="min-width:0"><b>${x[2]}</b><span>${x[3]}</span></div><time>${x[4]}</time></div>`).join('')}</div><a class="foot-link" href="#">View all alerts ${ic('arrow-right')}</a>`;
+}
+
+/* ---------- map ---------- */
+const AGG={'Greater Accra':214,'Ashanti':131,'Central':46,'Western':38,'Eastern':33,'Volta':17,'Northern':12};
+const aggBucket=n=>!n||n<10?0:n<25?1:n<100?2:3;
+const aggFill=b=>['none','color-mix(in oklab,var(--accent-fg) 22%,var(--land))','color-mix(in oklab,var(--accent-fg) 42%,var(--land))','color-mix(in oklab,var(--accent-fg) 66%,var(--land))'][b];
+const CITIES=[['Accra',-0.187,5.604],['Kumasi',-1.624,6.689],['Tamale',-0.839,9.401],['Takoradi',-1.755,4.885],['Bolgatanga',-0.851,10.786],['Wa',-2.51,10.06],['Ho',0.471,6.601],['Sunyani',-2.312,7.335],['Cape Coast',-1.247,5.105]];
+let geo,proj,path,T=d3.zoomIdentity,svg=d3.select('#map'),gBase,gOver,zoom,W,H;
+const tip=document.createElement('div');tip.className='tip';tip.hidden=true;$('#mapwrap').appendChild(tip);
+
+function rewind(f){if(d3.geoArea(f)>2*Math.PI){const rv=r=>r.reverse();if(f.geometry.type==='Polygon')f.geometry.coordinates.forEach(rv);else f.geometry.coordinates.forEach(p=>p.forEach(rv))}return f}
+
+function initMap(){
+  gBase=svg.append('g');gOver=svg.append('g');
+  zoom=d3.zoom().scaleExtent([1,800]).on('zoom',e=>{T=e.transform;gBase.attr('transform',T);drawOver();});
+  svg.call(zoom).on('dblclick.zoom',null);
+  new ResizeObserver(()=>layoutMap()).observe($('#mapwrap'));
+  fetch('data/ghana-regions.json').then(r=>r.json()).then(g=>{g.features.forEach(rewind);geo=g;layoutMap()}).catch(()=>{S.mapErr=true;renderMapOverlay()});
+}
+function layoutMap(){
+  if(!geo)return;const r=$('#mapwrap').getBoundingClientRect();W=r.width;H=r.height;if(!W||!H){clearTimeout(layoutMap.t);layoutMap.t=setTimeout(layoutMap,120);return}
+  svg.attr('viewBox',`0 0 ${W} ${H}`);
+  const narrow=W<560;
+  proj=d3.geoMercator().fitExtent([[narrow?56:60,16],[W-(narrow?12:(W>700?210:170)),H-(narrow?84:24)]],geo);path=d3.geoPath(proj);
+  gBase.selectAll('path').data(geo.features).join('path').attr('class','region').attr('d',path)
+    .on('mousemove',(e,d)=>{const n=AGG[d.properties.name];const [mx,my]=d3.pointer(e,$('#mapwrap'));tip.hidden=false;tip.style.left=(mx+12)+'px';tip.style.top=(my+12)+'px';
+      tip.innerHTML=`<b>${d.properties.name} Region</b><br>${S.layers.agg&&S.state!=='new'?(aggBucket(n)?`${n} moderated reports (volunteered region) · Demo`:'Reports: Not enough data (<10)'):'Region boundary'}`})
+    .on('mouseleave',()=>tip.hidden=true);
+  styleRegions();drawOver();drawScale();
+}
+function styleRegions(){if(!gBase)return;gBase.selectAll('path').style('fill',d=>S.layers.agg&&!['new','loading','error','offline'].includes(S.state)?(aggBucket(AGG[d.properties.name])?aggFill(aggBucket(AGG[d.properties.name])):null):null).style('display',S.layers.regions?null:'none');
+  if(!S.layers.regions)gBase.selectAll('path').style('display',null).style('stroke','transparent');else gBase.selectAll('path').style('stroke',null);}
+function pxPerM(lon,lat){const a=proj([lon,lat]),b=proj([lon+1000/(111320*Math.cos(lat*Math.PI/180)),lat]);return (b[0]-a[0])/1000}
+function drawOver(){
+  if(!proj)return;gOver.selectAll('*').remove();
+  const P=ll=>T.apply(proj(ll));
+  CITIES.forEach(c=>{const [x,y]=P([c[1],c[2]]);gOver.append('circle').attr('cx',x).attr('cy',y).attr('r',2.2).attr('fill','var(--city)');gOver.append('text').attr('class','maplbl').attr('x',x+5).attr('y',y-4).text(c[0])});
+  if(!S.layers.shared)return;
+  visibleSessions().forEach(s=>{
+    const [x,y]=P([s.lon,s.lat]);const stale=s.status==='stale';
+    const col=stale?'var(--muted)':(s.dir==='out'?'var(--primary-fg)':'var(--accent-fg)');
+    if(S.layers.trails&&s.trail){gOver.append('path').attr('d',d3.line()(s.trail.map(P))).attr('fill','none').attr('stroke','var(--accent-fg)').attr('stroke-width',2).attr('stroke-dasharray','4 3').attr('stroke-linecap','round');
+      s.trail.slice(0,-1).forEach(p=>{const [tx,ty]=P(p);gOver.append('circle').attr('cx',tx).attr('cy',ty).attr('r',2.5).attr('fill','var(--accent-fg)')})}
+    if(S.layers.acc){const r=s.acc*pxPerM(s.lon,s.lat)*T.k;gOver.append('circle').attr('cx',x).attr('cy',y).attr('r',Math.max(r,12)).attr('fill',`color-mix(in oklab, ${col} 16%, transparent)`).attr('stroke',col).attr('stroke-width',1).attr('stroke-dasharray',r<12?'2 2':null)}
+    const g=gOver.append('g').attr('tabindex',0).attr('role','button').attr('aria-label',`${s.label}, ${stale?'stale':'live'}, accuracy ±${s.acc} m`).style('cursor','pointer')
+      .on('click',()=>{S.sel=s.id;renderMapOverlay()}).on('keydown',e=>{if(e.key==='Enter'||e.key===' '){S.sel=s.id;renderMapOverlay()}});
+    g.append('circle').attr('cx',x).attr('cy',y).attr('r',6).attr('fill',stale?'var(--surface)':col).attr('stroke',stale?col:'var(--surface)').attr('stroke-width',2).attr('stroke-dasharray',stale?'2 2':null);
+    g.append('text').attr('class','ptlbl').attr('x',x+11).attr('y',y+4).text(`${s.label} · ${stale?'6 min ago':ago(Date.now()-s.cap)}`).style('fill',stale?'var(--muted)':null);
+  });
+}
+function drawScale(){
+  if(!proj)return;const ppm=pxPerM(-1,7.5)*T.k;const opts=[1,2,5,10,20,50,100,200];let km=opts.find(k=>k*1000*ppm>=60)||200;
+  $('#scale').querySelector('i').style.width=(km*1000*ppm)+'px';$('#scale').querySelector('span').textContent=`${km} km`;
+}
+zoomTo=(f)=>svg.transition().duration(RM?0:250).call(f);
+$('#zIn').onclick=()=>zoomTo(t=>zoom.scaleBy(t,1.8));
+$('#zOut').onclick=()=>zoomTo(t=>zoom.scaleBy(t,1/1.8));
+$('#zHome').onclick=$('#zNorth').onclick=()=>zoomTo(t=>zoom.transform(t,d3.zoomIdentity));
+$('#zFull').onclick=()=>{const p=$('#mapPanel');document.fullscreenElement?document.exitFullscreen():p.requestFullscreen?.()};
+svg.on('zoom.scale',null);
+
+function renderLegend(){
+  const L=S.layers,rows=[];
+  if(L.shared){rows.push(['<span class="sw" style="border-radius:50%;width:10px;height:10px;background:var(--accent-fg)"></span>','Shared with me (live)'],['<span class="sw" style="border-radius:50%;width:10px;height:10px;background:var(--primary-fg)"></span>','My device (sharing)'],['<span class="sw" style="border-radius:50%;width:10px;height:10px;border:1.5px dashed var(--muted)"></span>','Stale, over 2 min']);}
+  if(L.acc&&L.shared)rows.push(['<span class="sw" style="border-radius:50%;width:12px;height:12px;border:1px solid var(--accent-fg);background:color-mix(in oklab,var(--accent-fg) 16%,transparent)"></span>','Accuracy circle (min 12 px)']);
+  if(L.trails&&L.shared)rows.push(['<span class="sw" style="height:0;border-top:2px dashed var(--accent-fg)"></span>','Opted-in trail']);
+  if(L.agg){rows.push(['','<b style="margin-top:4px">Moderated reports · by region</b>']);[[1,'10–24'],[2,'25–99'],[3,'100+']].forEach(b=>rows.push([`<span class="sw" style="background:${aggFill(b[0])};border:1px solid var(--land-stroke)"></span>`,b[1]]));rows.push(['<span class="sw" style="background:var(--land);border:1px solid var(--land-stroke)"></span>','Not enough data (&lt;10)'])}
+  $('#legend').innerHTML=`<b>Legend</b>`+rows.map(r=>`<div class="lg">${r[0]}<span>${r[1]}</span></div>`).join('');
+  $('#legend').hidden=!rows.length;
+}
+function renderMapOverlay(){
+  const o=$('#mapOverlay'),st=S.state;let h='';
+  if(st==='loading')h=`<div class="sk" style="position:absolute;inset:0;border-radius:0"></div>`;
+  else if(st==='error'||S.mapErr)h=`<div style="position:absolute;inset:0;background:var(--surface)">${errBox('req_7f3a9c21e9')}</div>`;
+  else if(st==='offline')h=`<div class="mapnote">${ic('wifi-off')}Offline · shared locations hidden. Boundaries are cached.</div>`;
+  else if(!visibleSessions().length)h=`<div class="mapnote">${ic('info')}No active shares to show. Only locations you're authorized to view appear here.</div>`;
+  else if(S.sel){const s=sessions.find(x=>x.id===S.sel);const stale=s.status==='stale';
+    h=`<div class="pt-card" role="dialog" aria-label="${s.label} details"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${s.label}</b><button class="btn ghost icon sm" style="width:28px" aria-label="Close" onclick="S.sel=null;renderMapOverlay()">${ic('x')}</button></div>
+    ${stale?`<span class="badge b-warn" style="justify-self:start">${ic('clock')}Last update 6 min ago, not live</span>`:`<span class="badge b-pri" style="justify-self:start">${ic('circle-dot')}Live</span>`}
+    <div class="row"><span>Captured</span><span>${fmtT(new Date(s.cap))} (${ago(Date.now()-s.cap)})</span></div>
+    <div class="row"><span>Accuracy</span><span>±${s.acc} m</span></div>
+    <div class="row"><span>Session</span><span class="cd" data-ends="${s.ends}">${cd(s.ends-Date.now())}</span></div></div>`}
+  o.innerHTML=h;lucide.createIcons();
+}
+
+/* ---------- state ---------- */
+function setState(st){S.state=st;S.sel=null;$('#stateSel').value=st;
+  $('#offline').hidden=st!=='offline';
+  $('#sharebar').hidden=!(S.sharingOut&&['default','loading','offline','error'].includes(st));
+  renderKPIs();renderShare();renderAct();renderCharts();renderLegend();renderMapOverlay();styleRegions();drawOver();lucide.createIcons();}
+window.setState=setState;
+$('#stateSel').onchange=e=>setState(e.target.value);
+$('#roleSel').onchange=e=>{$('#adminGrp').hidden=e.target.value==='User'};
+document.querySelectorAll('[data-layer]').forEach(cb=>cb.onchange=()=>{S.layers[cb.dataset.layer]=cb.checked?1:0;renderLegend();styleRegions();drawOver()});
+
+/* ticking (per second; per minute with reduced motion) */
+setInterval(()=>{
+  document.querySelectorAll('[data-ends]').forEach(e=>e.textContent=cd(+e.dataset.ends-Date.now()));
+  document.querySelectorAll('[data-ago]').forEach(e=>e.textContent=ago(Date.now()-+e.dataset.ago));
+  const out=sessions[0];$('#sbCd').textContent=`${Math.ceil((out.ends-Date.now())/60e3)} min left`;
+},RM?60e3:1e3);
+setInterval(()=>{sessions.filter(s=>s.status==='active').forEach(s=>s.cap=Date.now()-Math.random()*4e3);if(!document.querySelector('.pt-card'))drawOver();},RM?60e3:15e3);
+
+/* stop-sharing dialog */
+let lastFocus;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(b){lastFocus=b;$('#dlg').hidden=false;$('#dlgCancel').focus()}
+  const l=e.target.closest('[data-leave]');if(l){toast('You stopped viewing. The owner has been notified.');}});
+const closeDlg=()=>{$('#dlg').hidden=true;lastFocus?.focus()};
+$('#dlgCancel').onclick=closeDlg;
+$('#dlg').onclick=e=>{if(e.target.id==='dlg')closeDlg()};
+$('#dlgOk').onclick=()=>{S.sharingOut=false;$('#dlg').hidden=true;setState(S.state);toast('Sharing stopped. Ama can no longer see Galaxy A14.')};
+function toast(t){$('#toastT').textContent=t;$('#toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').hidden=true,4000)}
+
+/* sidebar + drawer + theme */
+const app=$('#app');
+const fitSb=()=>{const w=innerWidth;if(w<768){app.classList.remove('collapsed')}else app.classList.toggle('collapsed',w<1280&&!app.dataset.userOpen)};
+$('#sbToggle').onclick=()=>{const c=!app.classList.contains('collapsed');app.classList.toggle('collapsed',c);app.dataset.userOpen=c?'':'1';$('#sbToggle').setAttribute('aria-expanded',String(!c));$('#sbToggle').setAttribute('aria-label',c?'Expand sidebar':'Collapse sidebar')};
+$('#lyrExpand').onclick=()=>{app.classList.remove('collapsed');app.dataset.userOpen='1'};
+$('#menuBtn').onclick=()=>{app.classList.add('drawer');$('#menuBtn').setAttribute('aria-expanded','true');document.querySelector('.nav-i').focus()};
+const closeDrawer=()=>{if(!app.classList.contains('drawer'))return;app.classList.remove('drawer');$('#menuBtn').setAttribute('aria-expanded','false');$('#menuBtn').focus()};
+$('#drawerScrim').onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)closeDlg();else if(S.sel){S.sel=null;renderMapOverlay()}else closeDrawer()}});
+addEventListener('resize',fitSb);fitSb();addEventListener('load',()=>{fitSb();layoutMap()});document.fonts?.ready.then(()=>layoutMap());
+const setTheme=t=>{document.body.dataset.theme=t;localStorage.setItem('tracegh-theme',t);$('#themeBtn').innerHTML=ic(t==='dark'?'sun':'moon');$('#themeBtn').setAttribute('aria-label',`Switch to ${t==='dark'?'light':'dark'} theme`);lucide.createIcons();};
+$('#themeBtn').onclick=()=>setTheme(document.body.dataset.theme==='dark'?'light':'dark');
+setTheme(new URLSearchParams(location.search).get('theme')||localStorage.getItem('tracegh-theme')||'dark');
+
+initMap();setTimeout(()=>{fitSb();layoutMap()},300);setInterval(()=>{if(app.dataset.w!=innerWidth){app.dataset.w=innerWidth;fitSb()}},500);setState(new URLSearchParams(location.search).get('state')||'default');
+</script>
+</body>
+</html>

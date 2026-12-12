@@ -1,0 +1,33 @@
+{
+  "name": "@tracegh/validators",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared pure TraceGH validation schemas (Zod); no server or browser-only code.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tracegh/constants": "workspace:*",
+    "@tracegh/types": "workspace:*",
+    "libphonenumber-js": "1.13.18",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tracegh/config": "workspace:*",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

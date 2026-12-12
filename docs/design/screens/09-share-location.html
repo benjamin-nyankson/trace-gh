@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 09 Share location (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .sl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+  .flow { display: flex; flex-direction: column; gap: 16px; }
+  .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .stepper li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--inset); font-size: 12px; color: var(--muted); min-width: 0; }
+  .stepper li .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; border: 1px solid var(--border-strong); flex: none; }
+  .stepper li span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stepper li.done { color: var(--text); }
+  .stepper li.done .n { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .stepper li.cur { color: var(--text); font-weight: 600; border-color: color-mix(in oklab, var(--accent-fg) 60%, transparent); box-shadow: inset 0 -2px 0 var(--accent-fg); }
+  .stepper li.cur .n { border-color: var(--accent-fg); color: var(--accent-fg); }
+  .step-mini { font-size: 12px; color: var(--muted); }
+  @media (min-width: 768px) { body[data-state] .step-mini[data-when] { display: none !important; } }
+  .step-body { display: flex; flex-direction: column; gap: 14px; }
+  .step-body h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .step-body > p { margin: -8px 0 0; color: var(--muted); }
+  .opts { display: grid; gap: 8px; }
+  .opts.cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid var(--border); border-radius: 8px; background: var(--inset); cursor: pointer; }
+  .opt input { margin: 2px 0 0; accent-color: var(--primary); width: 16px; height: 16px; flex: none; }
+  .opt:has(input:checked) { border-color: var(--primary-fg); background: color-mix(in oklab, var(--primary) 14%, var(--inset)); }
+  .opt strong { display: block; font-weight: 600; }
+  .opt span.s { font-size: 12px; color: var(--muted); }
+  .opt.dis { opacity: 0.6; cursor: not-allowed; }
+  .opt.center { justify-content: center; text-align: center; font-weight: 600; }
+  .actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 14px; }
+  .actions .right { display: flex; gap: 8px; margin-left: auto; }
+  .summary { display: grid; gap: 8px; margin: 0; }
+  .summary div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px dashed var(--border); }
+  .summary div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .summary dt { color: var(--muted); }
+  .summary dd { margin: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+  .plain { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 6px; }
+  .plain ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .big-timer { font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .center-pane { display: grid; gap: 10px; justify-items: start; }
+  .icon-hero { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; }
+  .icon-hero.ok { background: color-mix(in oklab, var(--primary) 22%, transparent); color: var(--primary-fg); }
+  .icon-hero.info { background: color-mix(in oklab, var(--accent) 18%, transparent); color: var(--accent-fg); }
+  .icon-hero.warn { background: color-mix(in oklab, var(--warning) 16%, transparent); color: var(--warning); }
+  .icon-hero.err { background: color-mix(in oklab, var(--danger) 14%, transparent); color: var(--danger); }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .browser-mock { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; max-width: 380px; width: 100%; }
+  .browser-mock .bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--inset); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+  .browser-mock .pop { padding: 12px; display: grid; gap: 8px; font-size: 12px; }
+  .browser-mock .pop .b { display: flex; gap: 6px; justify-content: flex-end; }
+  .browser-mock .pop .b span { padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border); }
+  .browser-mock .pop .b span.hl { border-color: var(--accent-fg); color: var(--accent-fg); font-weight: 600; }
+  @media (max-width: 1023px) { .sl { grid-template-columns: 1fr; } .opts.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 767px) {
+    body[data-state] .stepper[data-when] { display: none !important; }
+    .opts.two { grid-template-columns: 1fr; }
+    .actions .btn { flex: 1; }
+    .actions .right { width: 100%; }
+    .big-timer { font-size: 32px; line-height: 38px; }
+  }
+</style>
+</head>
+<body data-nav="live-tracking" data-states="step-device,step-viewer,step-duration,step-consent,permission-prompt,pending-acceptance,active,stopped,no-device,viewer-invalid,permission-denied" data-sharing-when="active">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Share my location</h1>
+      <p>Share one of your own devices with one person you name, for a fixed time. You can stop at any moment.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="sl">
+    <section class="card flow" aria-label="Sharing setup">
+      <ol class="stepper" id="stepper" aria-label="Steps" data-when="step-device step-viewer step-duration step-consent viewer-invalid" data-display="grid">
+        <li><span class="n">1</span><span>Device</span></li>
+        <li><span class="n">2</span><span>Viewer</span></li>
+        <li><span class="n">3</span><span>Time and scope</span></li>
+        <li><span class="n">4</span><span>Review and consent</span></li>
+      </ol>
+      <div class="step-mini" id="stepMini" data-when="step-device step-viewer step-duration step-consent viewer-invalid"></div>
+
+      <!-- 1 Device -->
+      <div class="step-body" data-when="step-device" data-display="flex">
+        <h2>Which of your devices?</h2>
+        <p>Only devices you enrolled appear here. Location comes from the device's browser while TraceGH is open.</p>
+        <div class="opts" role="radiogroup" aria-label="Device">
+          <label class="opt"><input type="radio" name="dev" checked><span><strong>Galaxy A14 · this device</strong><span class="s">Chrome on Android · enrolled 3 Dec · last seen now</span></span></label>
+          <label class="opt"><input type="radio" name="dev"><span><strong>Work laptop</strong><span class="s">Edge on Windows · enrolled 28 Nov · last seen 2 h ago</span></span></label>
+          <label class="opt dis"><input type="radio" name="dev" disabled><span><strong>Old iPhone</strong><span class="s">Revoked 1 Dec · can't share</span></span></label>
+        </div>
+        <div class="actions"><a class="btn btn-ghost" href="12-devices.html"><lucide-icon name="plus"></lucide-icon>Enroll another device</a><div class="right"><button class="btn btn-primary" data-go="step-viewer">Continue<lucide-icon name="arrow-right"></lucide-icon></button></div></div>
+      </div>
+
+      <div class="step-body" data-when="no-device" data-display="flex">
+        <div class="center-pane">
+          <span class="icon-hero info"><lucide-icon name="smartphone" size="24"></lucide-icon></span>
+          <h2>Enroll a device first</h2>
+          <p class="muted" style="margin:0">You can only share the location of a device you own and have enrolled in TraceGH. Enrolling takes a minute and uses a one-time code.</p>
+          <a class="btn btn-primary" href="12-devices.html"><lucide-icon name="smartphone"></lucide-icon>Enroll this device</a>
+        </div>
+      </div>
+
+      <!-- 2 Viewer -->
+      <div class="step-body" data-when="step-viewer viewer-invalid" data-display="flex">
+        <h2>Who can see it?</h2>
+        <p>Enter the email of their TraceGH account. Only this one person will be able to see your location. For privacy, we don't confirm whether an account exists: you'll see their name only after they accept.</p>
+        <div class="field">
+          <label for="viewer">Viewer's TraceGH email</label>
+          <input class="input" id="viewer" type="email" value="ama.owusu@example.com" aria-describedby="viewerHint">
+          <div class="hint" id="viewerHint" data-when="step-viewer" data-display="flex"><lucide-icon name="info" size="14"></lucide-icon><span>If an account uses this email, its owner gets an invitation in TraceGH. If not, the invitation simply expires. We don't send emails in this demo.</span></div>
+          <div class="hint err" data-when="viewer-invalid" data-display="flex"><lucide-icon name="circle-alert" size="14"></lucide-icon><span>Enter a valid email address that isn't your own.</span></div>
+        </div>
+        <div class="actions"><button class="btn btn-ghost" data-go="step-device"><lucide-icon name="arrow-left"></lucide-icon>Back</button><div class="right"><button class="btn btn-primary" data-go="step-duration" id="viewerNext">Continue<lucide-icon name="arrow-right"></lucide-icon></button></div></div>
+      </div>
+
+      <!-- 3 Duration and scope -->
+      <div class="step-body" data-when="step-duration" data-display="flex">
+        <h2>For how long, and what can they see?</h2>
+        <fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend class="label" style="margin-bottom:8px">Duration</legend>
+          <div class="opts cols" role="radiogroup">
+            <label class="opt center"><input type="radio" name="dur">15 min</label>
+            <label class="opt center"><input type="radio" name="dur" checked>1 hour</label>
+            <label class="opt center"><input type="radio" name="dur">4 hours</label>
+            <label class="opt center"><input type="radio" name="dur">8 hours</label>
+          </div>
+        </fieldset>
+        <fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend class="label" style="margin-bottom:8px">Scope</legend>
+          <div class="opts two" role="radiogroup">
+            <label class="opt"><input type="radio" name="scope"><span><strong>Live only</strong><span class="s">They see your latest position. Nothing is kept after the session.</span></span></label>
+            <label class="opt"><input type="radio" name="scope" checked><span><strong>Live plus history</strong><span class="s">They can also see your trail for this session.</span></span></label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" checked><span><span style="font-weight:500">Keep the trail for 7 days</span><br><span class="small muted">Off means the trail is deleted when the session ends. You can delete it any time in Location History.</span></span></label>
+        <div class="actions"><button class="btn btn-ghost" data-go="step-viewer"><lucide-icon name="arrow-left"></lucide-icon>Back</button><div class="right"><button class="btn btn-primary" data-go="step-consent">Continue<lucide-icon name="arrow-right"></lucide-icon></button></div></div>
+      </div>
+
+      <!-- 4 Consent -->
+      <div class="step-body" data-when="step-consent" data-display="flex">
+        <h2>Review and confirm</h2>
+        <div class="plain">
+          <strong>In plain words</strong>
+          <ul>
+            <li>The account at <strong>ama.owusu@example.com</strong> will see where your <strong>Galaxy A14</strong> is for <strong>1 hour</strong>, after its owner accepts.</li>
+            <li>They'll see your live position and this session's trail. The trail is kept for 7 days.</li>
+            <li>Location is sent only while TraceGH is open on this device. Nothing is sent in the background.</li>
+            <li>You can stop at any moment with <strong>Stop sharing</strong>, on every screen.</li>
+            <li>Admins and moderators can't see your location.</li>
+          </ul>
+        </div>
+        <label class="check"><input type="checkbox" checked><span style="font-weight:500">I understand and agree to share my location with the account at ama.owusu@example.com on these terms.</span></label>
+        <div class="actions"><button class="btn btn-ghost" data-go="step-duration"><lucide-icon name="arrow-left"></lucide-icon>Back</button><div class="right"><button class="btn btn-primary" data-go="permission-prompt"><lucide-icon name="radio"></lucide-icon>Start sharing</button></div></div>
+      </div>
+
+      <!-- Browser permission explanation -->
+      <div class="step-body" data-when="permission-prompt" data-display="flex">
+        <div class="center-pane">
+          <span class="icon-hero info"><lucide-icon name="locate" size="24"></lucide-icon></span>
+          <h2>Your browser will ask for your location</h2>
+          <p class="muted" style="margin:0">Choose <strong style="color:var(--text)">Allow</strong> so TraceGH can read this device's position. If you block it, sharing won't start. There's no other way to get your location.</p>
+          <div class="browser-mock" aria-hidden="true">
+            <div class="bar"><lucide-icon name="lock" size="12"></lucide-icon>tracegh.example</div>
+            <div class="pop"><span><strong>tracegh.example</strong> wants to know your location</span><div class="b"><span>Block</span><span class="hl">Allow</span></div></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-go="pending-acceptance"><lucide-icon name="locate-fixed"></lucide-icon>Continue to browser prompt</button><button class="btn btn-ghost" data-go="step-consent">Cancel</button></div>
+        </div>
+      </div>
+
+      <div class="step-body" data-when="permission-denied" data-display="flex">
+        <div class="center-pane">
+          <span class="icon-hero err"><lucide-icon name="map-pin-off" size="24"></lucide-icon></span>
+          <h2>Location access is blocked</h2>
+          <p class="muted" style="margin:0">Sharing has <strong style="color:var(--text)">not</strong> started and no invitation was sent. TraceGH only uses your browser's location, so nothing else can be shared.</p>
+          <div class="plain small"><strong>To allow it</strong><ul><li>Click the lock icon next to the address bar</li><li>Set <strong>Location</strong> to <strong>Allow</strong></li><li>Come back and try again</li></ul></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-go="permission-prompt"><lucide-icon name="rotate-cw"></lucide-icon>Try again</button><button class="btn btn-ghost" data-go="step-device">Start over</button></div>
+        </div>
+      </div>
+
+      <!-- Pending acceptance -->
+      <div class="step-body" data-when="pending-acceptance" data-display="flex">
+        <div class="center-pane">
+          <span class="icon-hero warn"><lucide-icon name="hourglass" size="24"></lucide-icon></span>
+          <h2>Waiting for a response</h2>
+          <p class="muted" style="margin:0">If a TraceGH account uses <strong style="color:var(--text)">ama.owusu@example.com</strong>, its owner now has an invitation. You'll see their name once they accept. <strong style="color:var(--text)">Your location isn't sent until then.</strong> The invitation expires in <strong style="color:var(--text)">14:32</strong>.</p>
+          <span class="badge warn"><lucide-icon name="hourglass" size="12"></lucide-icon>Pending</span>
+          <button class="btn"><lucide-icon name="x"></lucide-icon>Cancel invitation</button>
+        </div>
+      </div>
+
+      <!-- Active -->
+      <div class="step-body" data-when="active" data-display="flex">
+        <div class="center-pane" style="width:100%">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="badge ok"><lucide-icon name="radio" size="12"></lucide-icon>Active</span><span class="small muted">Started 13:54 · accepted by Ama 13:55</span></div>
+          <h2>Ama Owusu can see your Galaxy A14</h2>
+          <div><div class="big-timer" role="timer" aria-label="52 minutes left">52:08</div><div class="small muted">left · ends 14:54 (Africa/Accra)</div></div>
+          <dl class="summary" style="width:100%;max-width:460px">
+            <div><dt>Last sent</dt><dd>14:02:31 (8 s ago) · ±14 m</dd></div>
+            <div><dt>Scope</dt><dd>Live plus history · kept 7 days</dd></div>
+          </dl>
+          <p class="small muted" style="margin:0;display:flex;gap:6px"><lucide-icon name="info" size="14" style="padding-top:2px"></lucide-icon><span>Keep this tab open. If you close TraceGH, Ama sees your last point marked "not live".</span></p>
+          <button class="btn btn-danger" style="--h:44px"><lucide-icon name="square"></lucide-icon>Stop sharing now</button>
+        </div>
+      </div>
+
+      <div class="step-body" data-when="stopped" data-display="flex">
+        <div class="center-pane">
+          <span class="icon-hero ok"><lucide-icon name="circle-stop" size="24"></lucide-icon></span>
+          <h2>Sharing stopped</h2>
+          <p class="muted" style="margin:0">You stopped sharing at 14:12. Ama can no longer see your location, and her view was cleared immediately. This session's trail is kept until 19 Dec. <a href="11-location-history.html">Delete it now</a></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-go="step-device"><lucide-icon name="share-2"></lucide-icon>Share again</button><a class="btn" href="08-live-tracking.html">Go to Live Tracking</a></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="rail" style="display:flex;flex-direction:column;gap:12px">
+      <section class="card" aria-labelledby="sumH" style="display:grid;gap:10px">
+        <h2 class="panel" id="sumH">Summary</h2>
+        <dl class="summary">
+          <div><dt>Device</dt><dd>Galaxy A14</dd></div>
+          <div><dt>Viewer</dt><dd id="sumViewer">Ama Owusu</dd></div>
+          <div><dt>Duration</dt><dd id="sumDur">1 hour</dd></div>
+          <div><dt>Scope</dt><dd id="sumScope">Live plus history</dd></div>
+          <div><dt>Trail kept</dt><dd id="sumKeep">7 days</dd></div>
+        </dl>
+      </section>
+      <section class="card" aria-labelledby="rulesH" style="display:grid;gap:10px">
+        <h2 class="panel" id="rulesH">How sharing works</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="user-check"></lucide-icon><span><strong>Both of you agree</strong>You confirm, then the viewer accepts. Nothing is sent before that.</span></li>
+          <li><lucide-icon name="timer"></lucide-icon><span><strong>It always ends</strong>At the time you chose, or sooner if either of you stops.</span></li>
+          <li><lucide-icon name="app-window"></lucide-icon><span><strong>Only while TraceGH is open</strong>No background tracking, ever.</span></li>
+          <li><lucide-icon name="eye-off"></lucide-icon><span><strong>Nobody else</strong>Not other users, not admins.</span></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script>
+  var STEP = { 'step-device': 0, 'step-viewer': 1, 'viewer-invalid': 1, 'step-duration': 2, 'step-consent': 3 };
+  var NAMES = ['Device', 'Viewer', 'Time and scope', 'Review and consent'];
+  function paint(s) {
+    var i = STEP[s];
+    if (i === undefined) i = 4;
+    document.querySelectorAll('#stepper li').forEach(function (li, k) {
+      li.className = k < i ? 'done' : k === i ? 'cur' : '';
+      li.querySelector('.n').innerHTML = k < i ? '✓' : String(k + 1);
+      if (k === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    if (i < 4) document.getElementById('stepMini').textContent = 'Step ' + (i + 1) + ' of 4 · ' + NAMES[i];
+    var early = i < 1, nf = s === 'viewer-invalid';
+    document.getElementById('sumViewer').textContent = early || nf ? '—' : (s === 'active' || s === 'stopped' ? 'Ama Owusu' : 'ama.owusu@example.com');
+    ['sumDur', 'sumScope', 'sumKeep'].forEach(function (id, k) { document.getElementById(id).textContent = i < 2 ? '—' : ['1 hour', 'Live plus history', '7 days'][k]; });
+    var v = document.getElementById('viewer');
+    v.value = nf ? 'ama.owusu@example' : 'ama.owusu@example.com';
+    v.setAttribute('aria-invalid', String(nf));
+    document.getElementById('viewerNext').disabled = nf;
+  }
+  document.addEventListener('tg:state', function (e) { paint(e.detail); });
+  paint(document.body.dataset.state);
+</script>
+</body>
+</html>

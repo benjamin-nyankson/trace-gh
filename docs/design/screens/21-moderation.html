@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 21 Moderation (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .md { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); grid-template-rows: auto 1fr; gap: 12px; align-items: start; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .md > .detail { grid-column: 2; grid-row: 1 / span 2; }
+  .md > .rules { grid-column: 1; }
+  .card { display: grid; gap: 12px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .tabs a { display: inline-flex; gap: 6px; align-items: center; padding: 8px 12px; font-size: 13px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+  .tabs a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--primary-fg); }
+  .tabs .cnt { font-size: 11px; padding: 0 6px; border-radius: 9px; background: var(--inset); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .filters .input { height: 32px; font-size: 12px; width: auto; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .tbl tr.sel td { background: color-mix(in oklab, var(--primary) 10%, transparent); }
+  .tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary-fg); }
+  .tbl .n { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .tbl .ref { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tbl tbody tr { cursor: pointer; }
+  .tbl tbody tr:hover td { background: color-mix(in oklab, var(--text) 4%, transparent); }
+  .age { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+  .age.old { color: var(--warning); font-weight: 600; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .quote { padding: 10px 12px; border-left: 3px solid var(--border-strong); background: var(--inset); border-radius: 0 8px 8px 0; font-size: 13px; line-height: 1.55; }
+  .redact { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--surface); border: 1px dashed var(--border-strong); color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .ctx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ctx div { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); display: grid; gap: 2px; min-width: 0; }
+  .ctx span { font-size: 11px; color: var(--muted); }
+  .ctx strong { font-size: 13px; font-weight: 600; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice label { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; background: var(--surface); }
+  .choice label:has(input:checked) { border-color: var(--primary-fg); box-shadow: inset 0 0 0 1px var(--primary-fg); background: color-mix(in oklab, var(--primary) 8%, var(--surface)); }
+  .choice input { accent-color: var(--primary-fg); margin: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { all: unset; cursor: pointer; font-size: 12px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--inset); color: var(--text); }
+  .chip[aria-pressed="true"] { border-color: var(--primary-fg); color: var(--primary-fg); }
+  textarea.input { min-height: 84px; padding: 10px 12px; height: auto; line-height: 1.5; resize: vertical; }
+  .act { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .empty { text-align: center; padding: 36px 12px; display: grid; gap: 8px; justify-items: center; color: var(--muted); font-size: 13px; }
+  .empty strong { color: var(--text); font-size: 15px; }
+  .empty .ic { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); }
+  .center { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 48px 16px; }
+  .center .ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); }
+  .center h2 { margin: 0; font-size: 18px; }
+  .center p { margin: 0; max-width: 460px; font-size: 13px; color: var(--muted); }
+  .rid { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border); }
+  .disp { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .disp li { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); cursor: pointer; }
+  .disp li.sel { border-color: var(--primary-fg); box-shadow: inset 3px 0 0 var(--primary-fg); }
+  .disp .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  body[data-state] .badge[data-when].on-flex { display: inline-flex !important; }
+  body[data-state] tr[data-when].on { display: table-row !important; }
+  body[data-state] table[data-when].on { display: table !important; }
+  /* Signed-in users without a moderator role never see the Admin section */
+  body[data-state="forbidden"] .sb-sep, body[data-state="forbidden"] .sb-label, body[data-state="forbidden"] .nav-a[title="Moderation"] { display: none !important; }
+  @media (max-width: 1023px) { .md { grid-template-columns: 1fr; grid-template-rows: none; } .md > .detail, .md > .rules { grid-column: auto; grid-row: auto; } }
+  @media (max-width: 767px) {
+    .tbl thead { display: none; }
+    .tbl, .tbl tbody, .tbl td { display: block; width: 100%; }
+    .tbl tr:not([data-when]), body[data-state] .tbl tr[data-when].on { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    body[data-state] table.tbl[data-when].on { display: block !important; }
+    .tbl td { border: 0; padding: 0 10px; }
+    .tbl td.c-ref { grid-column: 1; grid-row: 1; }
+    .tbl td.c-cat { grid-column: 1; }
+    .tbl td.c-age { grid-column: 2; grid-row: 1; text-align: right; }
+    .tbl tr.sel td:first-child { box-shadow: none; }
+    .tbl tr.sel { background: color-mix(in oklab, var(--primary) 10%, transparent); box-shadow: inset 3px 0 0 var(--primary-fg); }
+    .tbl tr.sel td { background: transparent; }
+    .ctx { grid-template-columns: 1fr; }
+    .kv { grid-template-columns: 110px minmax(0, 1fr); }
+    .choice { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body data-nav="moderation" data-role="moderator" data-states="queue,reason-required,decision-recorded,disputes,empty,loading,forbidden">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Moderation</h1>
+      <p>Review reports before they count. Reports are allegations, not proof.</p>
+    </div>
+    <div class="tools">
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+    </div>
+  </header>
+
+  <!-- Forbidden -->
+  <section class="card center" data-when="forbidden" data-display="grid" aria-labelledby="fbH">
+    <span class="ic"><lucide-icon name="shield-x" size="26" style="color:var(--danger)"></lucide-icon></span>
+    <h2 id="fbH">You don't have access to this page</h2>
+    <p>Moderation is only for moderators and administrators. If you think you should have access, ask the person who runs this TraceGH demo.</p>
+    <p class="small">Error 403 · Request <span class="rid">req_5d02a7e1</span></p>
+    <a class="btn btn-primary" href="#">Go to Overview</a>
+  </section>
+
+  <nav class="tabs" aria-label="Moderation queues" data-when="queue reason-required decision-recorded disputes empty loading" data-display="flex">
+    <a data-go="queue" aria-current="page" data-when="queue reason-required decision-recorded empty loading" data-display="flex"><lucide-icon name="flag" size="14"></lucide-icon>Reports <span class="cnt" data-when="queue reason-required loading" data-display="flex">27</span><span class="cnt" data-when="decision-recorded" data-display="flex">26</span><span class="cnt" data-when="empty" data-display="flex">0</span></a>
+    <a data-go="queue" data-when="disputes" data-display="flex"><lucide-icon name="flag" size="14"></lucide-icon>Reports <span class="cnt">27</span></a>
+    <a data-go="disputes" data-when="queue reason-required decision-recorded empty loading" data-display="flex"><lucide-icon name="scale" size="14"></lucide-icon>Disputes <span class="cnt">4</span></a>
+    <a data-go="disputes" aria-current="page" data-when="disputes" data-display="flex"><lucide-icon name="scale" size="14"></lucide-icon>Disputes <span class="cnt">4</span></a>
+  </nav>
+
+  <div class="banner ok" role="status" data-when="decision-recorded" data-display="flex" style="margin-bottom:12px"><lucide-icon name="circle-check"></lucide-icon><span><strong>Decision recorded: RPT-7K2Q-49 not approved.</strong> The reporter can see your reason. The decision is in the audit log. Next report opened.</span></div>
+
+  <!-- ===== Reports queue ===== -->
+  <div class="md" data-when="queue reason-required decision-recorded empty loading" data-display="grid">
+    <div class="col">
+      <section class="card" aria-labelledby="qH">
+        <div class="card-h">
+          <div><h2 class="panel" id="qH">Pending reports</h2><p><span data-when="queue reason-required decision-recorded loading">Oldest first. 5 are waiting more than 3 days.</span><span data-when="empty">Nothing waiting.</span></p></div>
+          <div class="filters" data-when="queue reason-required decision-recorded loading" data-display="flex">
+            <label class="sr-only" for="fc">Category</label><select class="input" id="fc"><option>All categories</option><option>Mobile money scam</option><option>Impersonation</option><option>Fake prize or lottery</option><option>Investment scam</option><option>Phishing SMS or link</option><option>Other</option></select>
+            <label class="sr-only" for="fs">Sort</label><select class="input" id="fs"><option>Oldest first</option><option>Newest first</option></select>
+          </div>
+        </div>
+        <div class="skel" data-when="loading" data-display="flex" style="height:260px"></div>
+        <table class="tbl" data-when="queue reason-required decision-recorded">
+          <thead><tr><th>Reference</th><th>Number</th><th>Category</th><th>Waiting</th></tr></thead>
+          <tbody>
+            <tr class="sel" data-when="queue reason-required"><td class="c-ref"><span class="ref">RPT-7K2Q-49</span></td><td><span class="n">+233 55 *** **56</span></td><td class="c-cat">Mobile money scam</td><td class="c-age"><span class="age old">4 d 6 h</span></td></tr>
+            <tr class="sel" data-when="decision-recorded"><td class="c-ref"><span class="ref">RPT-2DN5-17</span></td><td><span class="n">+233 24 *** **31</span></td><td class="c-cat">Impersonation</td><td class="c-age"><span class="age old">3 d 22 h</span></td></tr>
+            <tr data-when="queue reason-required"><td class="c-ref"><span class="ref">RPT-2DN5-17</span></td><td><span class="n">+233 24 *** **31</span></td><td class="c-cat">Impersonation</td><td class="c-age"><span class="age old">3 d 22 h</span></td></tr>
+            <tr><td class="c-ref"><span class="ref">RPT-9WQ1-80</span></td><td><span class="n">+233 20 *** **74</span></td><td class="c-cat">Phishing SMS or link</td><td class="c-age"><span class="age old">3 d 9 h</span></td></tr>
+            <tr><td class="c-ref"><span class="ref">RPT-4HM8-22</span></td><td><span class="n">+233 55 *** **56</span></td><td class="c-cat">Mobile money scam</td><td class="c-age"><span class="age">2 d 15 h</span></td></tr>
+            <tr><td class="c-ref"><span class="ref">RPT-6TC3-05</span></td><td><span class="n">+233 27 *** **12</span></td><td class="c-cat">Fake prize or lottery</td><td class="c-age"><span class="age">1 d 4 h</span></td></tr>
+            <tr><td class="c-ref"><span class="ref">RPT-8BZ6-63</span></td><td><span class="n">+233 50 *** **09</span></td><td class="c-cat">Investment scam</td><td class="c-age"><span class="age">19 h</span></td></tr>
+            <tr><td class="c-ref"><span class="ref">RPT-1JR4-38</span></td><td><span class="n">+233 54 *** **47</span></td><td class="c-cat">Other</td><td class="c-age"><span class="age">6 h</span></td></tr>
+          </tbody>
+        </table>
+        <div class="pager" data-when="queue reason-required decision-recorded" data-display="flex"><span>Showing 7 of 27</span><button class="btn" style="--h:30px;font-size:12px">Next page<lucide-icon name="chevron-right" size="14"></lucide-icon></button></div>
+        <div class="empty" data-when="empty" data-display="grid">
+          <span class="ic"><lucide-icon name="inbox" size="24" style="color:var(--primary-fg)"></lucide-icon></span>
+          <strong>Queue is empty</strong>
+          <span>No reports are waiting for review. New reports appear here oldest first.</span>
+          <button class="btn" data-go="disputes"><lucide-icon name="scale"></lucide-icon>Check disputes (4)</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Report detail -->
+    <section class="card detail" aria-labelledby="dH" data-when="queue reason-required decision-recorded loading" data-display="grid">
+      <div class="card-h">
+        <div><h2 class="panel" id="dH">Report <span data-when="queue reason-required loading">RPT-7K2Q-49</span><span data-when="decision-recorded">RPT-2DN5-17</span></h2><p>Submitted <span data-when="queue reason-required loading">8 Dec 2026, 09:14</span><span data-when="decision-recorded">8 Dec 2026, 14:37</span></p></div>
+        <span class="badge info"><lucide-icon name="clock" size="12"></lucide-icon>Pending</span>
+      </div>
+      <div class="skel" data-when="loading" data-display="flex" style="height:420px"></div>
+
+      <div class="col" data-when="queue reason-required" data-display="grid">
+        <dl class="kv">
+          <dt>Number</dt><dd><strong>+233 55 *** **56</strong></dd>
+          <dt>Category</dt><dd>Mobile money scam</dd>
+          <dt>Happened</dt><dd>6 Dec 2026</dd>
+          <dt>Region</dt><dd>Not given</dd>
+          <dt>Reporter</dt><dd class="muted"><lucide-icon name="eye-off" size="13"></lucide-icon> Hidden from moderators</dd>
+        </dl>
+        <div>
+          <div class="small muted" style="margin-bottom:6px">What happened</div>
+          <div class="quote">They called saying I'd received money by mistake and asked me to send it back. When I refused they said my account would be blocked and gave another number to call, <span class="redact">number removed</span>. They asked for my PIN to "reverse" it. I didn't share it.</div>
+          <p class="small muted" style="margin:6px 0 0">One phone number in the text was removed automatically before review.</p>
+        </div>
+        <div class="ctx" aria-label="Context for this number">
+          <div><span>Approved reports</span><strong>1 or 2</strong></div>
+          <div><span>Pending on this number</span><strong>2 (incl. this)</strong></div>
+          <div><span>Open disputes</span><strong>None</strong></div>
+        </div>
+
+        <form class="col" aria-labelledby="decH" onsubmit="return false">
+          <h3 id="decH" class="panel" style="margin:0">Decision</h3>
+          <div class="choice" role="radiogroup" aria-label="Decision">
+            <label><input type="radio" name="dec"><lucide-icon name="circle-check" size="16" style="color:var(--primary-fg)"></lucide-icon>Approve</label>
+            <label><input type="radio" name="dec" checked><lucide-icon name="circle-slash" size="16" style="color:var(--muted)"></lucide-icon>Not approve</label>
+          </div>
+          <div class="field">
+            <label for="rs">Reason <span class="muted">(required)</span></label>
+            <div class="chips" style="margin-bottom:6px"><button type="button" class="chip" aria-pressed="false">Not a scam</button><button type="button" class="chip" aria-pressed="false">Not enough detail</button><button type="button" class="chip" aria-pressed="false">Names another person</button><button type="button" class="chip" aria-pressed="false">Duplicate</button></div>
+            <textarea class="input" id="rs" data-when="queue" placeholder="Explain your decision in a sentence or two." aria-describedby="rsH"></textarea>
+            <textarea class="input" id="rs2" data-when="reason-required" aria-invalid="true" aria-describedby="rsE" placeholder="Explain your decision in a sentence or two."></textarea>
+            <span class="hint" id="rsH" data-when="queue" data-display="flex">The reporter sees this reason if the report isn't approved. 10 to 500 characters.</span>
+            <span class="hint err" id="rsE" data-when="reason-required" data-display="flex"><lucide-icon name="circle-alert" size="13"></lucide-icon>Give a reason of at least 10 characters before recording a decision.</span>
+          </div>
+          <div class="act">
+            <button class="btn btn-primary" data-go="reason-required" data-when="queue" data-display="flex"><lucide-icon name="gavel"></lucide-icon>Record decision</button>
+            <button class="btn btn-primary" data-go="decision-recorded" data-when="reason-required" data-display="flex"><lucide-icon name="gavel"></lucide-icon>Record decision</button>
+            <button class="btn btn-ghost">Skip for now</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="col" data-when="decision-recorded" data-display="grid">
+        <dl class="kv">
+          <dt>Number</dt><dd><strong>+233 24 *** **31</strong></dd>
+          <dt>Category</dt><dd>Impersonation</dd>
+          <dt>Happened</dt><dd>Not given</dd>
+          <dt>Region</dt><dd>Ashanti</dd>
+          <dt>Reporter</dt><dd class="muted"><lucide-icon name="eye-off" size="13"></lucide-icon> Hidden from moderators</dd>
+        </dl>
+        <div>
+          <div class="small muted" style="margin-bottom:6px">What happened</div>
+          <div class="quote">Caller said he was from my bank's fraud team and needed the code they had just sent by SMS to "secure" my account. The code was actually for a new mobile money login.</div>
+        </div>
+        <div class="ctx" aria-label="Context for this number">
+          <div><span>Approved reports</span><strong>None</strong></div>
+          <div><span>Pending on this number</span><strong>1 (this)</strong></div>
+          <div><span>Open disputes</span><strong>None</strong></div>
+        </div>
+        <div class="act"><button class="btn btn-primary"><lucide-icon name="gavel"></lucide-icon>Choose a decision</button><button class="btn btn-ghost">Skip for now</button></div>
+      </div>
+    </section>
+
+    <section class="card rules" aria-labelledby="ruH">
+      <h2 class="panel" id="ruH">Moderator rules</h2>
+      <ul class="rules-list">
+        <li><lucide-icon name="eye-off" size="16"></lucide-icon><span><strong>Reporters stay hidden</strong>You never see who sent a report, and the reporter never sees who reviewed it.</span></li>
+        <li><lucide-icon name="user-x" size="16"></lucide-icon><span><strong>No identity lookups</strong>Numbers are masked. Don't try to find out who uses a number, and don't call or text it.</span></li>
+        <li><lucide-icon name="scale" size="16"></lucide-icon><span><strong>Allegations, not proof</strong>Approving means the report is credible and follows the rules, not that the number is a scammer.</span></li>
+        <li><lucide-icon name="file-clock" size="16"></lucide-icon><span><strong>Every decision is logged</strong>With your account, the time and your reason. You can't review your own reports or disputes.</span></li>
+      </ul>
+    </section>
+
+    <section class="card detail" aria-label="No report selected" data-when="empty" data-display="grid">
+      <div class="empty"><span class="ic"><lucide-icon name="circle-check" size="24" style="color:var(--primary-fg)"></lucide-icon></span><strong>Nothing to review</strong><span>You're all caught up. Come back later or check the dispute queue.</span></div>
+    </section>
+  </div>
+
+  <!-- ===== Disputes ===== -->
+  <div class="md" data-when="disputes" data-display="grid">
+    <section class="card" aria-labelledby="dqH">
+      <div class="card-h"><div><h2 class="panel" id="dqH">Open disputes</h2><p>From people who say a reported number is theirs. Oldest first.</p></div></div>
+      <ul class="disp">
+        <li class="sel"><div class="top"><span><span class="n" style="font-weight:600">+233 27 *** **98</span> <span class="small muted">· DSP-4H7P-03</span></span><span class="age">3 d 1 h</span></div><span class="small muted">2 approved reports · Impersonation, Mobile money scam</span></li>
+        <li><div class="top"><span><span style="font-weight:600">+233 20 *** **15</span> <span class="small muted">· DSP-8KX2-11</span></span><span class="age">2 d 8 h</span></div><span class="small muted">4 approved reports · Investment scam</span></li>
+        <li><div class="top"><span><span style="font-weight:600">+233 55 *** **03</span> <span class="small muted">· DSP-1QE9-27</span></span><span class="age">20 h</span></div><span class="small muted">1 approved report · Fake prize or lottery</span></li>
+        <li><div class="top"><span><span style="font-weight:600">+233 24 *** **62</span> <span class="small muted">· DSP-5RN6-40</span></span><span class="age">4 h</span></div><span class="small muted">3 approved reports · Phishing SMS or link</span></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="ddH">
+      <div class="card-h"><div><h2 class="panel" id="ddH">Dispute DSP-4H7P-03</h2><p>Opened 9 Dec 2026, 11:02</p></div><span class="badge warn"><lucide-icon name="scale" size="12"></lucide-icon>Under review</span></div>
+      <dl class="kv">
+        <dt>Number</dt><dd><strong>+233 27 *** **98</strong></dd>
+        <dt>Reports covered</dt><dd>RPT-5FA1-02 (Impersonation, Oct 2026), RPT-3MX8-12 (Mobile money scam, Nov 2026)</dd>
+        <dt>Raised by</dt><dd class="muted"><lucide-icon name="eye-off" size="13"></lucide-icon> Hidden from moderators</dd>
+      </dl>
+      <div>
+        <div class="small muted" style="margin-bottom:6px">Their statement</div>
+        <div class="quote">I got this number from the network in September. I've started getting calls from people angry about scams I know nothing about. I think it belonged to someone else before me.</div>
+      </div>
+      <div class="banner info" style="margin:0"><lucide-icon name="info"></lucide-icon><span>While this dispute is open, people checking the number see "Dispute under review". Recycled numbers are common: compare report dates with when they say they got the number.</span></div>
+      <form class="col" onsubmit="return false" aria-labelledby="ddecH">
+        <h3 id="ddecH" class="panel" style="margin:0">Decision</h3>
+        <div class="choice" role="radiogroup" aria-label="Dispute decision">
+          <label><input type="radio" name="dd" checked><lucide-icon name="shield-check" size="16" style="color:var(--primary-fg)"></lucide-icon>Uphold: stop counting reports</label>
+          <label><input type="radio" name="dd"><lucide-icon name="circle-slash" size="16" style="color:var(--muted)"></lucide-icon>Dismiss: keep reports</label>
+        </div>
+        <div class="field"><label for="dr">Reason <span class="muted">(required)</span></label><textarea class="input" id="dr">Both reports are from before 30 Sep, when the person says they received the number.</textarea><span class="hint">The person who disputed sees this reason. Upholding stops counting only the reports listed above.</span></div>
+        <div class="act"><button class="btn btn-primary"><lucide-icon name="gavel"></lucide-icon>Record decision</button><button class="btn btn-ghost">Skip for now</button></div>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

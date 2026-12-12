@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 13 Lost device (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .ld { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .map-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .map-card .map { height: 380px; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .facts div { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+  .facts dt { font-size: 12px; color: var(--muted); }
+  .facts dd { margin: 0; font-weight: 600; }
+  .facts dd .s { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .links { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .links a { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); color: var(--text); text-decoration: none; }
+  .links a:hover { border-color: var(--border-strong); }
+  .links a:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
+  .links a .t { flex: 1; min-width: 0; display: grid; }
+  .links a .t span { font-size: 12px; color: var(--muted); }
+  .links a > lucide-icon:last-child { color: var(--muted); }
+  .steps { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+  .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 12px; }
+  .timeline li { display: grid; grid-template-columns: 96px 1fr; gap: 8px; color: var(--muted); }
+  .timeline li strong { color: var(--text); font-weight: 500; }
+  .timeline li > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; line-height: 20px; }
+  .empty { text-align: center; padding: 24px 12px; display: grid; gap: 8px; justify-items: center; color: var(--muted); }
+  .empty strong { color: var(--text); }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: 12px; border: 1px solid color-mix(in oklab, var(--warning) 55%, transparent); background: color-mix(in oklab, var(--warning) 14%, var(--surface)); box-shadow: 0 2px 8px #0003; }
+  .chip lucide-icon { color: var(--warning); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  @media (max-width: 1023px) { .ld { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .facts { grid-template-columns: 1fr; }
+    .map-card { padding: 8px; } .map-card .map { height: 300px; }
+    .row .btn { flex: 1; }
+  }
+</style>
+</head>
+<body data-nav="devices" data-states="open,start,resolved,no-data,expired,export,loading">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Lost device</h1>
+      <p>What TraceGH last recorded for one of your own devices, plus the official tools that can actually find, lock or erase it.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="banner warn" style="margin-bottom:12px"><lucide-icon name="info"></lucide-icon><span><strong>TraceGH can't locate a device right now.</strong> It only knows what the device sent while TraceGH was open and sharing. For a live position, use your phone maker's official service below.</span></div>
+
+  <div class="ld">
+    <div class="col">
+      <section class="card" aria-labelledby="selH" style="display:grid;gap:10px">
+        <div class="card-h">
+          <div><h2 class="panel" id="selH">Which device?</h2><p>Only your own enrolled devices are listed.</p></div>
+          <span class="badge warn" data-when="open export" data-display="flex"><lucide-icon name="circle-dot" size="12"></lucide-icon>Incident open</span>
+          <span class="badge ok" data-when="resolved" data-display="flex"><lucide-icon name="circle-check" size="12"></lucide-icon>Resolved</span>
+        </div>
+        <label for="dev" class="sr-only">Device</label>
+        <select class="input" id="dev">
+          <option id="oLaptop" selected>Work laptop · Edge on Windows</option>
+          <option id="oTablet">Family tablet · Safari on iPadOS</option>
+          <option id="oPhone">Galaxy A14 · Chrome on Android</option>
+        </select>
+        <div data-when="loading" data-display="grid" style="gap:8px"><div class="skel" style="height:58px"></div></div>
+        <dl class="facts" data-when="open start resolved export" data-display="grid">
+          <div><dt>Last seen in TraceGH</dt><dd>10 Dec, 17:40<span class="s">2 days ago</span></dd></div>
+          <div><dt>Last recorded point</dt><dd>10 Dec, 17:38<span class="s">±25 m · kept until 17 Dec</span></dd></div>
+          <div><dt>Active shares</dt><dd>None<span class="s">Nothing is being sent</span></dd></div>
+        </dl>
+        <dl class="facts" data-when="no-data" data-display="grid">
+          <div><dt>Last seen in TraceGH</dt><dd>12 Dec, 13:58<span class="s">Today</span></dd></div>
+          <div><dt>Last recorded point</dt><dd>None<span class="s">No history was kept</span></dd></div>
+          <div><dt>Active shares</dt><dd>None<span class="s">Nothing is being sent</span></dd></div>
+        </dl>
+        <dl class="facts" data-when="expired" data-display="grid">
+          <div><dt>Last seen in TraceGH</dt><dd>3 Dec, 08:12<span class="s">9 days ago</span></dd></div>
+          <div><dt>Last recorded point</dt><dd>Deleted<span class="s">Passed the 7-day limit on 10 Dec</span></dd></div>
+          <div><dt>Active shares</dt><dd>None<span class="s">Nothing is being sent</span></dd></div>
+        </dl>
+      </section>
+
+      <section class="card map-card" aria-labelledby="mapH">
+        <div class="card-h"><div><h2 class="panel" id="mapH">Last recorded location</h2><p>From your own sharing history. Not live, and it may be out of date.</p></div><span class="badge demo">Demo</span></div>
+        <div id="map">
+          <div class="map-chip" data-when="open start resolved export" data-display="flex"><div class="chip"><lucide-icon name="clock-alert" size="14"></lucide-icon><span><strong>Recorded 10 Dec, 17:38 (±25 m).</strong> The device may have moved since.</span></div></div>
+          <div class="map-overlay" data-when="loading" data-display="grid" style="background:color-mix(in oklab,var(--inset) 80%,transparent)"><div class="skel" style="width:220px;height:14px"></div></div>
+          <div class="map-overlay" data-when="no-data" data-display="grid"><div class="box">
+            <lucide-icon name="map-pin-off" size="28"></lucide-icon>
+            <strong>No recorded location</strong>
+            <span class="small muted">This device only shared "Live only", so TraceGH kept no points. Use the official tools on the right to find it.</span>
+          </div></div>
+          <div class="map-overlay" data-when="expired" data-display="grid"><div class="box">
+            <lucide-icon name="archive-x" size="28"></lucide-icon>
+            <strong>The last recorded point was deleted</strong>
+            <span class="small muted">Points are kept for 7 days. The Family tablet's last point (3 Dec) was removed on 10 Dec and can't be recovered.</span>
+          </div></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="incH" style="display:grid;gap:12px">
+        <div class="card-h"><div><h2 class="panel" id="incH">Incident notes</h2><p>Private to you. Useful for a police report or an insurance claim.</p></div></div>
+
+        <div class="empty" data-when="start no-data expired" data-display="grid">
+          <lucide-icon name="notebook-pen" size="28"></lucide-icon>
+          <strong>No incident recorded</strong>
+          <span class="small">Start one to keep notes and a timeline in one place. You can export it later.</span>
+          <button class="btn btn-primary" data-go="open" style="margin-top:4px"><lucide-icon name="plus"></lucide-icon>Start an incident</button>
+        </div>
+
+        <div style="display:grid;gap:12px" data-when="open export resolved" data-display="grid">
+          <div class="field">
+            <label for="notes">Notes</label>
+            <textarea class="input" id="notes" aria-describedby="notesH">Left the laptop bag on a trotro around Circle, about 17:45 on 10 Dec. Reported to the station at Kaneshie, reference number on the paper form.</textarea>
+            <div class="hint" id="notesH"><lucide-icon name="shield-alert" size="14"></lucide-icon><span>Don't include other people's names, numbers or photos.</span></div>
+          </div>
+          <div>
+            <div class="label" style="margin-bottom:6px">Timeline</div>
+            <ul class="timeline">
+              <li><span>10 Dec 17:38</span><strong>Last point recorded by TraceGH</strong></li>
+              <li><span>10 Dec 17:40</span><strong>Last seen in TraceGH</strong></li>
+              <li><span>12 Dec 14:20</span><strong>Incident opened</strong></li>
+              <li data-when="resolved" data-display="grid"><span>12 Dec 16:05</span><strong>Marked resolved: "Found, returned by the driver"</strong></li>
+            </ul>
+          </div>
+          <div class="row" data-when="open export" data-display="flex">
+            <button class="btn btn-primary" data-go="resolved"><lucide-icon name="circle-check"></lucide-icon>Mark resolved</button>
+            <button class="btn" data-go="export"><lucide-icon name="download"></lucide-icon>Export incident</button>
+            <span class="small muted" style="margin-left:auto">Saved 14:22</span>
+          </div>
+          <div class="row" data-when="resolved" data-display="flex">
+            <button class="btn" data-go="export"><lucide-icon name="download"></lucide-icon>Export incident</button>
+            <button class="btn btn-ghost" data-go="open"><lucide-icon name="rotate-ccw"></lucide-icon>Reopen</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="offH" style="display:grid;gap:10px">
+        <div class="card-h"><div><h2 class="panel" id="offH">Find, lock or erase it</h2><p>Official services from the device maker. They open in a new tab.</p></div></div>
+        <ul class="links">
+          <li><a href="https://www.google.com/android/find" target="_blank" rel="noopener noreferrer"><lucide-icon name="smartphone"></lucide-icon><span class="t"><strong>Google Find My Device</strong><span>Android phones and tablets</span></span><lucide-icon name="external-link" size="14"></lucide-icon></a></li>
+          <li><a href="https://www.icloud.com/find" target="_blank" rel="noopener noreferrer"><lucide-icon name="tablet-smartphone"></lucide-icon><span class="t"><strong>Apple Find My</strong><span>iPhone, iPad and Mac</span></span><lucide-icon name="external-link" size="14"></lucide-icon></a></li>
+          <li><a href="https://account.microsoft.com/devices" target="_blank" rel="noopener noreferrer"><lucide-icon name="laptop"></lucide-icon><span class="t"><strong>Microsoft Find my device</strong><span>Windows laptops</span></span><lucide-icon name="external-link" size="14"></lucide-icon></a></li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="nextH" style="display:grid;gap:10px">
+        <h2 class="panel" id="nextH">Also worth doing</h2>
+        <ol class="steps">
+          <li>Ask your mobile network to block the SIM if the device had one.</li>
+          <li>Report a theft to the police and note the reference here.</li>
+          <li>Change passwords for accounts that were signed in on it.</li>
+        </ol>
+        <div class="banner" style="margin:0;display:flex"><lucide-icon name="ban"></lucide-icon><span><strong>Stop it sharing in TraceGH.</strong> Revoke the device so nobody can use it to share your location.</span></div>
+        <a class="btn btn-danger" href="12-devices.html"><lucide-icon name="ban"></lucide-icon>Revoke in My devices</a>
+      </section>
+    </div>
+  </div>
+
+  <div class="dlg-scrim" data-when="export" data-display="grid">
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="exH">
+      <h2 id="exH" style="color:var(--text)"><lucide-icon name="download" style="color:var(--accent-fg)"></lucide-icon>Export incident</h2>
+      <p class="muted" style="margin:0">A PDF with the device name, timeline and your notes.</p>
+      <label class="check"><input type="checkbox"><span><span style="font-weight:500">Include the last recorded location</span><br><span class="small muted">Off by default. Adds the coordinates and accuracy of the 10 Dec 17:38 point. Only include them if you're giving the file to someone you trust, such as the police.</span></span></label>
+      <div class="b"><button class="btn" data-go="open">Cancel</button><button class="btn btn-primary" data-go="open"><lucide-icon name="download"></lucide-icon>Download PDF</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script src="_kit/ghana.js"></script>
+<script src="_kit/map.js"></script>
+<script>
+  var m = TG.map(document.getElementById('map'), {
+    view: [-0.42, 5.5, 0.02, 5.8],
+    focus: ['GH-AA'],
+    label: 'Map of Accra with the last recorded point of your own Work laptop',
+    legend: [
+      ['border:1.5px dashed var(--muted);background:transparent', 'Last recorded point (not live)'],
+      ['border:1px solid var(--muted);background:color-mix(in oklab,var(--muted) 15%,transparent)', 'Accuracy circle'],
+    ],
+  });
+  /* Synthetic point (fictional, for design only). */
+  var PT = [{ lon: -0.235, lat: 5.6, label: 'Work laptop · 10 Dec 17:38', acc: 22, stale: true }];
+  function paint(s) {
+    m.draw(['open', 'start', 'resolved', 'export'].indexOf(s) >= 0 ? PT : []);
+    var d = document.getElementById('dev');
+    d.selectedIndex = s === 'expired' ? 1 : s === 'no-data' ? 2 : 0;
+  }
+  document.addEventListener('tg:state', function (e) { paint(e.detail); });
+  paint(document.body.dataset.state);
+</script>
+</body>
+</html>

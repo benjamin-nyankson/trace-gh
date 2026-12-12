@@ -1,0 +1,8 @@
+{
+  "extends": "@tracegh/config/tsconfig.nest.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src", "test", "prisma.config.ts", "vitest.config.ts", "vitest.integration.config.ts"]
+}

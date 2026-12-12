@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 20 Admin overview (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .kpi { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); min-width: 0; }
+  .kpi .l { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .m { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+  .up { color: var(--primary-fg); } .down { color: var(--warning); }
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; margin-top: 12px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card { display: grid; gap: 10px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--inset); }
+  .seg button { all: unset; cursor: pointer; padding: 0 10px; height: 30px; display: inline-flex; align-items: center; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent-fg); }
+  .chart svg { display: block; width: 100%; height: 220px; }
+  .hb { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .hb li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 12px; }
+  .hb .track { height: 10px; border-radius: 5px; background: var(--inset); border: 1px solid var(--border); overflow: hidden; }
+  .hb .track b { display: block; height: 100%; border-radius: 5px; }
+  .hb .n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .health { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 12px; }
+  .health li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .health li > span:first-child { color: var(--muted); }
+  body[data-state] .badge[data-when].on-flex { display: inline-flex !important; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .center { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 48px 16px; }
+  .center .ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); }
+  .center h2 { margin: 0; font-size: 18px; }
+  .center p { margin: 0; max-width: 460px; font-size: 13px; color: var(--muted); }
+  .rid { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border); }
+  /* A non-admin never sees the Admin section of the sidebar */
+  body[data-state="forbidden"] .sb-sep, body[data-state="forbidden"] .sb-label, body[data-state="forbidden"] .nav-a:is([title="Moderation"], [title="Audit logs"], [title="Admin overview"]) { display: none !important; }
+  @media (max-width: 1279px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1023px) { .grid, .grid3 { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hb li { grid-template-columns: 92px minmax(0, 1fr) 36px; } }
+</style>
+</head>
+<body data-nav="admin-overview" data-role="admin" data-states="overview,loading,error,forbidden">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Admin overview</h1>
+      <p>Totals across TraceGH. Counts only: no people, numbers or locations.</p>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Period" data-when="overview loading error" data-display="flex"><button aria-pressed="false">7 days</button><button aria-pressed="true">14 days</button><button aria-pressed="false">30 days</button></div>
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+    </div>
+  </header>
+
+  <!-- Forbidden -->
+  <section class="card center" data-when="forbidden" data-display="grid" aria-labelledby="fbH">
+    <span class="ic"><lucide-icon name="shield-x" size="26" style="color:var(--danger)"></lucide-icon></span>
+    <h2 id="fbH">You don't have access to this page</h2>
+    <p>The admin overview is only for administrators. If you think you should have access, ask the person who runs this TraceGH demo.</p>
+    <p class="small">Error 403 · Request <span class="rid">req_8f2c41a9</span></p>
+    <a class="btn btn-primary" href="#">Go to Overview</a>
+  </section>
+
+  <!-- Error -->
+  <div class="banner err" role="alert" data-when="error" data-display="flex"><lucide-icon name="circle-alert"></lucide-icon><span><strong>Couldn't load the totals.</strong> The server didn't respond. Request <span class="rid">req_3b91d07e</span>. <button class="btn" style="--h:28px;font-size:12px;margin-left:6px">Try again</button></span></div>
+
+  <!-- KPIs -->
+  <div class="kpis" data-when="overview loading error" data-display="grid" style="margin-top:0">
+    <div class="kpi"><span class="l"><lucide-icon name="users" size="14"></lucide-icon>Registered users</span><span class="v" data-when="overview">1,284</span><span class="skel" data-when="loading" data-display="flex" style="height:26px;width:70%"></span><span class="v" data-when="error">—</span><span class="m"><span class="badge demo">Demo</span><span class="up" data-when="overview">+46 this period</span></span></div>
+    <div class="kpi"><span class="l"><lucide-icon name="search" size="14"></lucide-icon>Lookups today</span><span class="v" data-when="overview">3,917</span><span class="skel" data-when="loading" data-display="flex" style="height:26px;width:70%"></span><span class="v" data-when="error">—</span><span class="m"><span class="badge demo">Demo</span><span class="up" data-when="overview">+8% vs yesterday</span></span></div>
+    <div class="kpi"><span class="l"><lucide-icon name="flag" size="14"></lucide-icon>Reports pending</span><span class="v" data-when="overview">27</span><span class="skel" data-when="loading" data-display="flex" style="height:26px;width:70%"></span><span class="v" data-when="error">—</span><span class="m"><span class="badge demo">Demo</span><span class="down" data-when="overview">5 older than 3 days</span></span></div>
+    <div class="kpi"><span class="l"><lucide-icon name="radio" size="14"></lucide-icon>Active shares</span><span class="v" data-when="overview">62</span><span class="skel" data-when="loading" data-display="flex" style="height:26px;width:70%"></span><span class="v" data-when="error">—</span><span class="m"><span class="badge demo">Demo</span><span data-when="overview">Count only</span></span></div>
+    <div class="kpi"><span class="l"><lucide-icon name="smartphone" size="14"></lucide-icon>Enrolled devices</span><span class="v" data-when="overview">1,903</span><span class="skel" data-when="loading" data-display="flex" style="height:26px;width:70%"></span><span class="v" data-when="error">—</span><span class="m"><span class="badge demo">Demo</span><span class="up" data-when="overview">+71 this period</span></span></div>
+    <div class="kpi"><span class="l"><lucide-icon name="scale" size="14"></lucide-icon>Open disputes</span><span class="v" data-when="overview">4</span><span class="skel" data-when="loading" data-display="flex" style="height:26px;width:70%"></span><span class="v" data-when="error">—</span><span class="m"><span class="badge demo">Demo</span><span data-when="overview">Oldest 2 days</span></span></div>
+  </div>
+
+  <div class="grid" data-when="overview loading error" data-display="grid">
+    <section class="card chart" aria-labelledby="lkH">
+      <div class="card-h"><div><h2 class="panel" id="lkH">Lookups per day</h2><p>Last 14 days · all users combined · gridlines every 1,000</p></div><span class="badge demo">Demo</span></div>
+      <div class="skel" data-when="loading" data-display="flex" style="height:220px"></div>
+      <div class="small muted" data-when="error" data-display="grid" style="height:220px;place-items:center;border:1px dashed var(--border);border-radius:8px">No data to show</div>
+      <svg id="lk" data-when="overview" data-display="flex" viewBox="0 0 700 220" preserveAspectRatio="none" role="img" aria-label="Bar chart of daily lookups over 14 days, between about 2,600 and 3,900 per day"></svg>
+      <div class="small muted" data-when="overview" data-display="flex" style="justify-content:space-between"><span>29 Nov</span><span>5 Dec</span><span>Today · 3,917</span></div>
+    </section>
+    <div class="col">
+      <section class="card" aria-labelledby="hlH">
+        <div class="card-h"><h2 class="panel" id="hlH">System health</h2><span class="small muted">Live</span></div>
+        <ul class="health">
+          <li><span>API</span><span class="badge ok" data-when="overview loading" data-display="flex"><lucide-icon name="circle-check" size="12"></lucide-icon>Up</span><span class="badge err" data-when="error" data-display="flex"><lucide-icon name="circle-x" size="12"></lucide-icon>Not responding</span></li>
+          <li><span>Database</span><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Ready</span></li>
+          <li><span>Live updates</span><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Connected</span></li>
+          <li><span>Allocation dataset</span><span>NCA-NNP-2021-11</span></li>
+          <li><span>Last cleanup job</span><span>Today 03:00</span></li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="nsH">
+        <h2 class="panel" id="nsH">Not shown here</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="map-pin-off"></lucide-icon><span><strong>No locations</strong>Being an admin doesn't give access to anyone's shared location or trails.</span></li>
+          <li><lucide-icon name="user-round-x"></lucide-icon><span><strong>No individual users</strong>Only totals. No names, emails or per-user activity.</span></li>
+          <li><lucide-icon name="phone-off"></lucide-icon><span><strong>No looked-up numbers</strong>Lookups are counted, never listed.</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="grid3" data-when="overview loading error" data-display="grid">
+    <section class="card" aria-labelledby="rsH">
+      <div class="card-h"><div><h2 class="panel" id="rsH">Reports by status</h2><p>This period</p></div><span class="badge demo">Demo</span></div>
+      <div class="skel" data-when="loading" data-display="flex" style="height:120px"></div>
+      <ul class="hb" data-when="overview" data-display="grid">
+        <li><span>Pending</span><span class="track"><b style="width:30%;background:var(--accent-fg)"></b></span><span class="n">27</span></li>
+        <li><span>Approved</span><span class="track"><b style="width:54%;background:var(--primary-fg)"></b></span><span class="n">49</span></li>
+        <li><span>Not approved</span><span class="track"><b style="width:20%;background:var(--muted)"></b></span><span class="n">18</span></li>
+        <li><span>Withdrawn</span><span class="track"><b style="width:6%;background:var(--muted)"></b></span><span class="n">5</span></li>
+      </ul>
+      <p class="small muted" data-when="error" style="margin:0">No data to show.</p>
+    </section>
+    <section class="card" aria-labelledby="qaH">
+      <div class="card-h"><div><h2 class="panel" id="qaH">Moderation queue age</h2><p>Pending reports and disputes</p></div><span class="badge demo">Demo</span></div>
+      <div class="skel" data-when="loading" data-display="flex" style="height:120px"></div>
+      <ul class="hb" data-when="overview" data-display="grid">
+        <li><span>Under 24 h</span><span class="track"><b style="width:52%;background:var(--accent-fg)"></b></span><span class="n">16</span></li>
+        <li><span>1 to 3 days</span><span class="track"><b style="width:33%;background:var(--accent-fg)"></b></span><span class="n">10</span></li>
+        <li><span>Over 3 days</span><span class="track"><b style="width:16%;background:var(--warning)"></b></span><span class="n">5</span></li>
+      </ul>
+      <a class="small" href="21-moderation.html" data-when="overview">Open moderation queue</a>
+      <p class="small muted" data-when="error" style="margin:0">No data to show.</p>
+    </section>
+    <section class="card" aria-labelledby="shH">
+      <div class="card-h"><div><h2 class="panel" id="shH">Shares started</h2><p>This period, by length chosen</p></div><span class="badge demo">Demo</span></div>
+      <div class="skel" data-when="loading" data-display="flex" style="height:120px"></div>
+      <ul class="hb" data-when="overview" data-display="grid">
+        <li><span>15 min</span><span class="track"><b style="width:38%;background:var(--primary-fg)"></b></span><span class="n">112</span></li>
+        <li><span>1 hour</span><span class="track"><b style="width:62%;background:var(--primary-fg)"></b></span><span class="n">184</span></li>
+        <li><span>4 hours</span><span class="track"><b style="width:24%;background:var(--primary-fg)"></b></span><span class="n">71</span></li>
+        <li><span>8 hours</span><span class="track"><b style="width:9%;background:var(--primary-fg)"></b></span><span class="n">26</span></li>
+      </ul>
+      <p class="small muted" data-when="error" style="margin:0">No data to show.</p>
+    </section>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script>
+(function () {
+  const svg = document.getElementById('lk'); const NS = 'http://www.w3.org/2000/svg';
+  const d = [2810, 2960, 3120, 2650, 2590, 3340, 3480, 3010, 3150, 3290, 2780, 2700, 3610, 3917];
+  const mk = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt) e.textContent = txt; svg.appendChild(e); };
+  const max = 4000, H = 190, w = 700 / d.length;
+  [0, 1000, 2000, 3000, 4000].forEach(v => { const y = 200 - v / max * H; mk('line', { x1: 0, x2: 700, y1: y, y2: y, stroke: 'var(--border)', 'stroke-width': 1 }); });
+  d.forEach((v, i) => { const h = v / max * H; mk('rect', { x: i * w + w * 0.2, y: 200 - h, width: w * 0.6, height: h, rx: 3, fill: i === d.length - 1 ? 'var(--primary-fg)' : 'var(--accent-fg)', 'fill-opacity': i === d.length - 1 ? 1 : .75 }); });
+})();
+</script>
+</body>
+</html>

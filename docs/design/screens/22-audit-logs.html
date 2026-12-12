@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 22 Audit logs (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .al { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card { display: grid; gap: 12px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .filters { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+  .filters .field { gap: 4px; }
+  .filters label { font-size: 11px; color: var(--muted); }
+  .filters .input { height: 34px; font-size: 12px; }
+  .active-f { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+  .fchip { display: inline-flex; gap: 4px; align-items: center; padding: 2px 4px 2px 10px; border-radius: 14px; border: 1px solid var(--primary-fg); color: var(--primary-fg); font-size: 12px; }
+  .fchip button { all: unset; cursor: pointer; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
+  .fchip button:hover { background: color-mix(in oklab, var(--primary) 15%, transparent); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .tbl tbody tr { cursor: pointer; }
+  .tbl tbody tr:hover td { background: color-mix(in oklab, var(--text) 4%, transparent); }
+  .tbl tr.sel td { background: color-mix(in oklab, var(--primary) 10%, transparent); }
+  .tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary-fg); }
+  .t { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+  .t span { color: var(--muted); }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .act-l { display: grid; gap: 1px; }
+  .act-l strong { font-weight: 500; }
+  .act-l code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .actor { display: grid; gap: 1px; font-size: 12px; }
+  .actor .r { font-size: 11px; color: var(--muted); }
+  .rid { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border); white-space: nowrap; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .kv { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .empty { text-align: center; padding: 36px 12px; display: grid; gap: 8px; justify-items: center; color: var(--muted); font-size: 13px; }
+  .empty strong { color: var(--text); font-size: 15px; }
+  .empty .ic { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); }
+  .center { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 48px 16px; }
+  .center .ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); }
+  .center h2 { margin: 0; font-size: 18px; }
+  .center p { margin: 0; max-width: 460px; font-size: 13px; color: var(--muted); }
+  body[data-state] .badge[data-when].on-flex { display: inline-flex !important; }
+  /* Moderators (not admins) never see Audit logs in the sidebar */
+  body[data-state="forbidden"] .nav-a:is([title="Audit logs"], [title="Admin overview"]) { display: none !important; }
+  @media (max-width: 1279px) { .al { grid-template-columns: 1fr; } .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filters .f-btn { grid-column: 1 / -1; } }
+  @media (max-width: 767px) {
+    .filters { grid-template-columns: 1fr; }
+    .tbl thead { display: none; }
+    .tbl, .tbl tbody, .tbl td { display: block; width: 100%; }
+    .tbl tr:not([data-when]), body[data-state] .tbl tr[data-when].on { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .tbl td { border: 0; padding: 0 10px; }
+    .tbl td.c-act { grid-column: 1; grid-row: 1; }
+    .tbl td.c-out { grid-column: 2; grid-row: 1; text-align: right; }
+    .tbl td.c-time { grid-column: 1; }
+    .tbl td.c-actor { grid-column: 1; }
+    .tbl td.c-res, .tbl td.c-rid { display: none; }
+    .tbl tr.sel td:first-child { box-shadow: none; }
+    .tbl tr.sel { background: color-mix(in oklab, var(--primary) 10%, transparent); box-shadow: inset 3px 0 0 var(--primary-fg); }
+    .tbl tr.sel td { background: transparent; }
+  }
+</style>
+</head>
+<body data-nav="audit-logs" data-role="admin" data-states="list,filtered,filtered-empty,empty,loading,forbidden">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Audit logs</h1>
+      <p>Who did what, and whether it worked. Identifiers and outcomes only: no content, numbers or locations.</p>
+    </div>
+    <div class="tools">
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+    </div>
+  </header>
+
+  <!-- Forbidden (signed in as a moderator) -->
+  <section class="card center" data-when="forbidden" data-display="grid" aria-labelledby="fbH">
+    <span class="ic"><lucide-icon name="shield-x" size="26" style="color:var(--danger)"></lucide-icon></span>
+    <h2 id="fbH">You don't have access to this page</h2>
+    <p>Audit logs are only for administrators. As a moderator you can keep working in Moderation.</p>
+    <p class="small">Error 403 · Request <span class="rid">req_c47e19b3</span></p>
+    <a class="btn btn-primary" href="#">Go to Moderation</a>
+  </section>
+
+  <div class="al" data-when="list filtered filtered-empty empty loading" data-display="grid">
+    <div class="col">
+      <!-- Filters -->
+      <section class="card" aria-labelledby="fH">
+        <h2 class="sr-only" id="fH">Filters</h2>
+        <form class="filters" onsubmit="return false">
+          <div class="field"><label for="fa">Action</label>
+            <select class="input" id="fa" data-when="list empty loading"><option selected>All actions</option><option>Sign-in</option><option>Sign-out</option><option>Account created</option><option>Session signed out</option><option>Token reuse detected</option><option>Google link refused</option><option>Data exported</option><option>Account deleted</option><option>Report reviewed</option><option>Dispute resolved</option><option>Access denied</option></select><select class="input" id="fa2" data-when="filtered filtered-empty"><option>All actions</option><option selected>Sign-in</option><option>Sign-out</option><option>Account created</option><option>Session signed out</option><option>Token reuse detected</option><option>Google link refused</option><option>Data exported</option><option>Account deleted</option><option>Report reviewed</option><option>Dispute resolved</option><option>Access denied</option></select></div>
+          <div class="field"><label for="fo">Outcome</label>
+            <select class="input" id="fo" data-when="list empty loading"><option selected>All outcomes</option><option>Success</option><option>Failure</option><option>Denied</option></select><select class="input" id="fo2" data-when="filtered filtered-empty"><option>All outcomes</option><option>Success</option><option selected>Failure</option><option>Denied</option></select></div>
+          <div class="field"><label for="ff">From</label><input class="input" id="ff" type="date" value="2026-12-12" data-when="filtered filtered-empty"><input class="input" id="ff0" type="date" data-when="list empty loading"></div>
+          <div class="field"><label for="ft">To</label><input class="input" id="ft" type="date" value="2026-12-12" data-when="filtered filtered-empty"><input class="input" id="ft0" type="date" data-when="list empty loading"></div>
+          <div class="field f-btn"><button class="btn btn-primary" data-go="filtered"><lucide-icon name="filter"></lucide-icon>Apply</button></div>
+        </form>
+        <div class="active-f" data-when="filtered filtered-empty" data-display="flex">
+          <span>Filtered by</span>
+          <span class="fchip">Sign-in<button aria-label="Remove action filter"><lucide-icon name="x" size="12"></lucide-icon></button></span>
+          <span class="fchip">Failure<button aria-label="Remove outcome filter"><lucide-icon name="x" size="12"></lucide-icon></button></span>
+          <span class="fchip">12 Dec 2026<button aria-label="Remove date filter"><lucide-icon name="x" size="12"></lucide-icon></button></span>
+          <button class="btn btn-ghost" style="--h:26px;font-size:12px" data-go="list">Clear all</button>
+        </div>
+      </section>
+
+      <!-- Events -->
+      <section class="card" aria-labelledby="eH">
+        <div class="card-h">
+          <div><h2 class="panel" id="eH">Events</h2>
+            <p><span data-when="list loading">Newest first · times in GMT (Africa/Accra)</span><span data-when="filtered">3 matching events · newest first</span><span data-when="filtered-empty empty">Newest first</span></p></div>
+          <span class="badge demo" data-when="list filtered" data-display="flex">Demo</span>
+        </div>
+        <div class="skel" data-when="loading" data-display="flex" style="height:380px"></div>
+
+        <table class="tbl" data-when="list">
+          <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Request</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td class="c-time"><span class="t">14:01:52 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…3f9a</span><span class="r">Moderator</span></span></td><td class="c-act"><span class="act-l"><strong>Report reviewed</strong><code>REPORT_REVIEWED</code></span></td><td class="c-res"><span class="mono">report · …7k2q</span></td><td class="c-out"><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Success</span></td><td class="c-rid"><span class="rid">req_e8a1…</span></td></tr>
+            <tr><td class="c-time"><span class="t">13:58:10 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…b21c</span><span class="r">User</span></span></td><td class="c-act"><span class="act-l"><strong>Admin page refused</strong><code>ACCESS_DENIED</code></span></td><td class="c-res"><span class="mono">admin · overview</span></td><td class="c-out"><span class="badge warn"><lucide-icon name="shield-alert" size="12"></lucide-icon>Denied</span></td><td class="c-rid"><span class="rid">req_8f2c…</span></td></tr>
+            <tr><td class="c-time"><span class="t">13:47:33 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span>No account</span><span class="r">—</span></span></td><td class="c-act"><span class="act-l"><strong>Sign-in</strong><code>AUTH_LOGIN</code></span></td><td class="c-res"><span class="mono">session</span></td><td class="c-out"><span class="badge err"><lucide-icon name="circle-x" size="12"></lucide-icon>Failure</span></td><td class="c-rid"><span class="rid">req_41d0…</span></td></tr>
+            <tr><td class="c-time"><span class="t">13:30:05 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…77e4</span><span class="r">User</span></span></td><td class="c-act"><span class="act-l"><strong>Data exported</strong><code>ACCOUNT_EXPORT</code></span></td><td class="c-res"><span class="mono">user · …77e4</span></td><td class="c-out"><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Success</span></td><td class="c-rid"><span class="rid">req_0b6e…</span></td></tr>
+            <tr><td class="c-time"><span class="t">12:48:19 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…3f9a</span><span class="r">Moderator</span></span></td><td class="c-act"><span class="act-l"><strong>Sign-in</strong><code>AUTH_LOGIN</code></span></td><td class="c-res"><span class="mono">session · …c90d</span></td><td class="c-out"><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Success</span></td><td class="c-rid"><span class="rid">req_7c2a…</span></td></tr>
+            <tr><td class="c-time"><span class="t">11:15:42 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…d058</span><span class="r">User</span></span></td><td class="c-act"><span class="act-l"><strong>Token reuse detected</strong><code>AUTH_REFRESH_REUSE_DETECTED</code></span></td><td class="c-res"><span class="mono">session · …1e7b</span></td><td class="c-out"><span class="badge warn"><lucide-icon name="shield-alert" size="12"></lucide-icon>Denied</span></td><td class="c-rid"><span class="rid">req_5a93…</span></td></tr>
+            <tr><td class="c-time"><span class="t">10:02:27 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…9a40</span><span class="r">User</span></span></td><td class="c-act"><span class="act-l"><strong>Account created</strong><code>AUTH_REGISTER</code></span></td><td class="c-res"><span class="mono">user · …9a40</span></td><td class="c-out"><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Success</span></td><td class="c-rid"><span class="rid">req_2f18…</span></td></tr>
+            <tr><td class="c-time"><span class="t">09:41:56 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span>Deleted account</span><span class="r">—</span></span></td><td class="c-act"><span class="act-l"><strong>Account deleted</strong><code>ACCOUNT_DELETED</code></span></td><td class="c-res"><span class="mono">user · removed</span></td><td class="c-out"><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Success</span></td><td class="c-rid"><span class="rid">req_96bd…</span></td></tr>
+          </tbody>
+        </table>
+
+        <table class="tbl" data-when="filtered">
+          <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Request</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td class="c-time"><span class="t">13:47:33 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span>No account</span><span class="r">—</span></span></td><td class="c-act"><span class="act-l"><strong>Sign-in</strong><code>AUTH_LOGIN</code></span></td><td class="c-res"><span class="mono">session</span></td><td class="c-out"><span class="badge err"><lucide-icon name="circle-x" size="12"></lucide-icon>Failure</span></td><td class="c-rid"><span class="rid">req_41d0…</span></td></tr>
+            <tr><td class="c-time"><span class="t">13:47:01 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span>No account</span><span class="r">—</span></span></td><td class="c-act"><span class="act-l"><strong>Sign-in</strong><code>AUTH_LOGIN</code></span></td><td class="c-res"><span class="mono">session</span></td><td class="c-out"><span class="badge err"><lucide-icon name="circle-x" size="12"></lucide-icon>Failure</span></td><td class="c-rid"><span class="rid">req_d3c7…</span></td></tr>
+            <tr><td class="c-time"><span class="t">08:12:44 <span>· 12 Dec</span></span></td><td class="c-actor"><span class="actor"><span class="mono">usr_…77e4</span><span class="r">User</span></span></td><td class="c-act"><span class="act-l"><strong>Sign-in</strong><code>AUTH_LOGIN</code></span></td><td class="c-res"><span class="mono">session</span></td><td class="c-out"><span class="badge err"><lucide-icon name="circle-x" size="12"></lucide-icon>Failure</span></td><td class="c-rid"><span class="rid">req_6e05…</span></td></tr>
+          </tbody>
+        </table>
+
+        <div class="pager" data-when="list" data-display="flex"><span>Showing 8 events</span><button class="btn" style="--h:30px;font-size:12px">Load older<lucide-icon name="chevron-down" size="14"></lucide-icon></button></div>
+        <div class="pager" data-when="filtered" data-display="flex"><span>End of results</span></div>
+
+        <div class="empty" data-when="filtered-empty" data-display="grid">
+          <span class="ic"><lucide-icon name="search-x" size="24" style="color:var(--muted)"></lucide-icon></span>
+          <strong>No events match these filters</strong>
+          <span>Try a wider date range or a different outcome.</span>
+          <button class="btn" data-go="list">Clear filters</button>
+        </div>
+        <div class="empty" data-when="empty" data-display="grid">
+          <span class="ic"><lucide-icon name="file-clock" size="24" style="color:var(--primary-fg)"></lucide-icon></span>
+          <strong>No events yet</strong>
+          <span>Sign-ins, account changes and moderation decisions will appear here as they happen.</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Rail -->
+    <div class="col">
+      <section class="card" aria-labelledby="dH" data-when="list filtered" data-display="grid">
+        <h2 class="panel" id="dH">Event details</h2>
+        <dl class="kv" data-when="list" data-display="grid">
+          <dt>Time</dt><dd class="t">12 Dec 2026, 14:01:52.318</dd>
+          <dt>Action</dt><dd>Report reviewed<br><span class="mono muted">REPORT_REVIEWED</span></dd>
+          <dt>Outcome</dt><dd><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Success</span></dd>
+          <dt>Actor</dt><dd><span class="mono">usr_…3f9a</span> · Moderator</dd>
+          <dt>Resource</dt><dd><span class="mono">report · …7k2q</span></dd>
+          <dt>Request ID</dt><dd><span class="rid">req_e8a14c70</span> <button class="btn btn-icon" style="--h:26px" aria-label="Copy request ID"><lucide-icon name="copy" size="13"></lucide-icon></button></dd>
+        </dl>
+        <dl class="kv" data-when="filtered" data-display="grid">
+          <dt>Time</dt><dd class="t">12 Dec 2026, 13:47:33.902</dd>
+          <dt>Action</dt><dd>Sign-in<br><span class="mono muted">AUTH_LOGIN</span></dd>
+          <dt>Outcome</dt><dd><span class="badge err"><lucide-icon name="circle-x" size="12"></lucide-icon>Failure</span></dd>
+          <dt>Actor</dt><dd>No account (signed out)</dd>
+          <dt>Resource</dt><dd><span class="mono">session</span></dd>
+          <dt>Request ID</dt><dd><span class="rid">req_41d0f2a6</span> <button class="btn btn-icon" style="--h:26px" aria-label="Copy request ID"><lucide-icon name="copy" size="13"></lucide-icon></button></dd>
+        </dl>
+        <p class="small muted" style="margin:0">Use the request ID to find the matching server log line. Server logs carry error codes only.</p>
+      </section>
+
+      <section class="card" aria-labelledby="nH">
+        <h2 class="panel" id="nH">Never recorded here</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="map-pin-off" size="16"></lucide-icon><span><strong>Locations</strong>No coordinates, trails or places, even for sharing events.</span></li>
+          <li><lucide-icon name="phone-off" size="16"></lucide-icon><span><strong>Phone numbers</strong>Not the numbers people looked up or reported.</span></li>
+          <li><lucide-icon name="mail-x" size="16"></lucide-icon><span><strong>Names and emails</strong>Actors appear as short masked IDs. Deleted accounts show as "Deleted account".</span></li>
+          <li><lucide-icon name="key-round" size="16"></lucide-icon><span><strong>Secrets and content</strong>No passwords, tokens, IP addresses, report text or request bodies.</span></li>
+        </ul>
+        <p class="small muted" style="margin:0">Events are kept for 12 months, then deleted. They can't be edited, and this page has no export.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

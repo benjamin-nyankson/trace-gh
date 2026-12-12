@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 23 System states (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .card { display: grid; gap: 12px; min-width: 0; }
+  .center { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 56px 20px; }
+  .center .ic { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); }
+  .center .code { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .center h2 { margin: 0; font-size: 20px; }
+  .center p { margin: 0; max-width: 500px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+  .center .act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .rid { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border); }
+  .plain { text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); font-size: 12px; max-width: 460px; width: 100%; box-sizing: border-box; }
+  .plain > strong { display: block; font-size: 13px; margin-bottom: 4px; }
+  .plain ul, .plain ol { margin: 0; padding-left: 18px; display: grid; gap: 3px; color: var(--muted); }
+  /* Offline: the last loaded page, dimmed and read-only */
+  .ghost-page { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .ghost-page .card { opacity: .6; }
+  .ghost-page .card.wide { grid-column: 1 / -1; }
+  .stale-tag { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: var(--muted); }
+  .bar { height: 10px; border-radius: 5px; background: var(--inset); border: 1px solid var(--border); }
+  .kpi-v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* Session expired: private content is removed, not just blurred */
+  .wiped { display: grid; gap: 12px; }
+  .wiped .skel { animation: none; }
+  .note { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: flex-start; justify-content: center; }
+  body[data-state] .banner[data-when].on-flex { display: flex !important; }
+  @media (max-width: 767px) { .ghost-page { grid-template-columns: 1fr; } .center { padding: 36px 12px; } }
+</style>
+</head>
+<body data-nav="overview" data-states="forbidden,not-found,offline,api-error,location-denied,session-expired" data-sharing-when="offline">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page" data-when="forbidden">Admin overview</h1>
+      <h1 class="page" data-when="not-found">Page not found</h1>
+      <h1 class="page" data-when="offline session-expired">Overview</h1>
+      <h1 class="page" data-when="api-error">Phone Lookup</h1>
+      <h1 class="page" data-when="location-denied">Share my location</h1>
+      <p data-when="offline">Your activity and safety signals at a glance.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <!-- 403 -->
+  <section class="card center" data-when="forbidden" data-display="grid" aria-labelledby="h403">
+    <span class="ic"><lucide-icon name="shield-x" size="28" style="color:var(--danger)"></lucide-icon></span>
+    <span class="code">Error 403</span>
+    <h2 id="h403">You don't have access to this page</h2>
+    <p>This page needs a role your account doesn't have. Nothing on it was loaded. If you think you should have access, ask the person who runs this TraceGH demo.</p>
+    <p class="small">Request <span class="rid">req_8f2c41a9</span></p>
+    <div class="act"><a class="btn btn-primary" href="#"><lucide-icon name="layout-grid"></lucide-icon>Go to Overview</a></div>
+  </section>
+
+  <!-- 404 -->
+  <section class="card center" data-when="not-found" data-display="grid" aria-labelledby="h404">
+    <span class="ic"><lucide-icon name="file-question" size="28" style="color:var(--muted)"></lucide-icon></span>
+    <span class="code">Error 404</span>
+    <h2 id="h404">We couldn't find that page</h2>
+    <p>The link may be mistyped, or the page may have moved. Ended shares, expired invitations and deleted reports also lead here, because they no longer exist.</p>
+    <div class="act"><a class="btn btn-primary" href="#"><lucide-icon name="layout-grid"></lucide-icon>Go to Overview</a><a class="btn" href="#"><lucide-icon name="search"></lucide-icon>Phone Lookup</a></div>
+  </section>
+
+  <!-- Offline -->
+  <div class="banner warn" role="status" data-when="offline" data-display="flex" style="margin-bottom:12px"><lucide-icon name="wifi-off"></lucide-icon><span><strong>You're offline.</strong> Showing what was loaded at 14:02. Lookups, reports and settings need a connection. <strong>Your location isn't being sent</strong>, and your share with Ama still ends on time at 14:54.</span><button class="btn" style="--h:28px;font-size:12px;margin-left:auto;flex:none"><lucide-icon name="rotate-cw" size="13"></lucide-icon>Retry now</button></div>
+  <div class="ghost-page" data-when="offline" data-display="grid" aria-label="Last loaded content, read-only">
+    <section class="card"><span class="small muted">My lookups</span><span class="kpi-v">14</span><span class="stale-tag"><lucide-icon name="clock" size="12"></lucide-icon>As of 14:02</span></section>
+    <section class="card"><span class="small muted">Active shares</span><span class="kpi-v">1</span><span class="stale-tag"><lucide-icon name="clock" size="12"></lucide-icon>As of 14:02</span></section>
+    <section class="card"><span class="small muted">Reports sent</span><span class="kpi-v">3</span><span class="stale-tag"><lucide-icon name="clock" size="12"></lucide-icon>As of 14:02</span></section>
+    <section class="card wide"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>Recent lookups</strong><button class="btn" disabled style="--h:28px;font-size:12px">New lookup</button></div><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:65%"></div></section>
+  </div>
+  <p class="note" data-when="offline" data-display="flex" style="margin-top:12px"><lucide-icon name="info" size="13"></lucide-icon>Maps, locations and private data are never stored for offline use, so map panels stay empty until you reconnect.</p>
+
+  <!-- API error -->
+  <section class="card center" data-when="api-error" data-display="grid" aria-labelledby="h500">
+    <span class="ic"><lucide-icon name="server-crash" size="28" style="color:var(--danger)"></lucide-icon></span>
+    <span class="code">Something went wrong</span>
+    <h2 id="h500">TraceGH couldn't complete that request</h2>
+    <p>The server had a problem. Your lookup wasn't counted against your daily limit and nothing was saved. Try again in a moment.</p>
+    <p class="small">Error code <span class="rid">INTERNAL_ERROR</span> · Request <span class="rid">req_3b91d07e</span> <button class="btn btn-icon" style="--h:26px" aria-label="Copy request ID"><lucide-icon name="copy" size="13"></lucide-icon></button></p>
+    <div class="act"><button class="btn btn-primary"><lucide-icon name="rotate-cw"></lucide-icon>Try again</button><a class="btn" href="#">Go to Overview</a></div>
+    <p class="small muted" style="margin:0">If it keeps happening, share the request ID with the person who runs this demo. It contains no personal data.</p>
+  </section>
+
+  <!-- Location permission denied -->
+  <section class="card center" data-when="location-denied" data-display="grid" aria-labelledby="hloc">
+    <span class="ic"><lucide-icon name="map-pin-off" size="28" style="color:var(--danger)"></lucide-icon></span>
+    <span class="code">Location blocked</span>
+    <h2 id="hloc">Your browser blocked location access</h2>
+    <p>Sharing has <strong style="color:var(--text)">not</strong> started and nothing was sent. TraceGH only ever uses the location your browser gives it with your permission. There's no other way for it to find your device.</p>
+    <div class="plain"><strong>To allow it</strong><ol><li>Click the lock or settings icon next to the address bar.</li><li>Set <strong>Location</strong> to <strong>Allow</strong> for this site.</li><li>On a phone, also check that location is on for your browser in system settings.</li><li>Come back and press Try again.</li></ol></div>
+    <div class="act"><button class="btn btn-primary"><lucide-icon name="rotate-cw"></lucide-icon>Try again</button><a class="btn btn-ghost" href="#">Not now</a></div>
+  </section>
+
+  <!-- Session expired -->
+  <div class="wiped" data-when="session-expired" data-display="grid" aria-hidden="true">
+    <div class="skel" style="height:96px"></div>
+    <div class="skel" style="height:260px"></div>
+  </div>
+  <div class="dlg-scrim" data-when="session-expired" data-display="grid">
+    <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="hse" aria-describedby="dse">
+      <h2 id="hse"><lucide-icon name="log-in"></lucide-icon>Please sign in again</h2>
+      <p id="dse" class="muted" style="margin:0">Your session ended, either because it timed out or because you signed out on another device. We've cleared your private data from this screen.</p>
+      <p class="small muted" style="margin:0">Shares you started keep running until their end time, and you can stop them after signing in.</p>
+      <div class="b"><a class="btn btn-ghost" href="#">Go to home page</a><a class="btn btn-primary" href="#"><lucide-icon name="log-in"></lucide-icon>Sign in</a></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script>
+(function () {
+  // Highlight the sidebar item for the page each state is shown on, and disable Stop sharing while offline.
+  const NAV = { 'forbidden': 'Admin overview', 'not-found': '', 'offline': 'Overview', 'api-error': 'Phone Lookup', 'location-denied': 'Live Tracking', 'session-expired': 'Overview' };
+  function apply() {
+    const st = document.body.dataset.state;
+    document.querySelectorAll('.nav-a').forEach(a => { if (a.title === NAV[st]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    const btn = document.querySelector('.share-bar .btn');
+    if (btn && st === 'offline') { btn.disabled = true; btn.className = 'btn'; btn.innerHTML = '<lucide-icon name="wifi-off" size="14"></lucide-icon>Reconnect to stop sharing'; }
+  }
+  document.addEventListener('tg:state', () => setTimeout(apply, 0));
+  setTimeout(apply, 0);
+})();
+</script>
+</body>
+</html>

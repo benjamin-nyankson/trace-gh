@@ -1,0 +1,368 @@
+# TraceGH — Implementation progress
+
+Status: Phase 4 COMPLETE (design gate approved; design system built and verified 2026-12-12). Waiting for the owner's approval before Phase 5.
+
+| Phase | Status | Validation | Approval |
+|---|---|---|---|
+| 1 Foundation | COMPLETE | lint/format/typecheck/test/integration/build pass; fresh-copy frozen install pass; Docker Compose verified 2026-12-12 (see Phase 4 record); GitHub CI not executed (no remote) | Approved via "phase 2" (2026-12-12) |
+| 2 Database/auth | COMPLETE | format/lint/typecheck pass; 83 unit/e2e + 40 integration tests pass; clean-DB migration pass; fresh-copy frozen install pass; manual live Google OAuth pass (2026-12-12) | Approved via "phase 3" (2026-12-12) |
+| 3 Number intelligence | COMPLETE | format/lint/typecheck/build pass; 101 unit/e2e + 57 integration tests pass; frozen-lockfile install pass; built-API HTTP smoke pass | Approved via "phase 4" (2026-12-12) |
+| 4 Design gate/system | COMPLETE | 23 of 23 screens approved; format/lint/typecheck/test/build pass; web 16 unit tests + 26 Playwright browser tests (keyboard, layouts 1440/1024/768/390 in both themes, theme persistence, axe WCAG 2.1 AA) pass; frozen-lockfile install pass | Designs approved (2026-12-12); design system awaiting approval |
+| 5 Mapping | NOT_STARTED | Not run | Pending |
+| 6 Sharing | NOT_STARTED | Not run | Pending |
+| 7 Device recovery | NOT_STARTED | Not run | Pending |
+| 8 Fraud intelligence | NOT_STARTED | Not run | Pending |
+| 9 Synthetic lab | NOT_STARTED | Not run | Pending |
+| 10 Dashboard | NOT_STARTED | Not run | Pending |
+| 11 Security/privacy | NOT_STARTED | Not run | Pending |
+| 12 Release | NOT_STARTED | Not run | Pending |
+
+## Confirmed decisions
+TraceGH; Ghana; free POC; email/password + Google; dark and light, dark default; Claude Design all screens before integration; uploaded dashboard primary reference; phase-by-phase approval.
+
+## Proposed decisions to verify
+Retention durations, session limits, risk aggregation threshold, hosting providers, map tile source, light palette and typography. Verify NCA allocation dataset, Ghana boundary license, Google credentials, free hosting terms, privacy obligations and trademark/name availability. No authorized telecom API established. Real subscriber tracking and identity lookup excluded. Evidence storage and email delivery conditional on safe free configuration.
+
+---
+
+## Phase 1 record
+
+- **Phase / status / date:** Phase 1 Foundation / COMPLETE (awaiting approval) / 2026-12-12.
+- **Scope and acceptance criteria:** pnpm workspace, Next.js and NestJS apps, shared packages, Docker PostgreSQL, env examples, CI, dev/build/lint/typecheck/test scripts, health endpoints, strict TS, formatting, lockfile, README. Acceptance: fresh clone installs with frozen lockfile, database starts, both apps build, health responds, no secrets committed.
+
+### Acceptance result
+| Criterion | Result |
+|---|---|
+| Fresh clone installs with frozen lockfile | PASS: trackable files copied (no node_modules/dist/.env) to a clean directory; `pnpm install --frozen-lockfile` exit 0, then format/lint/typecheck/test/build/integration all exit 0 there |
+| Database starts | PASS via local fallback: disposable PostgreSQL 18 cluster (installed binaries, port 55432, synthetic password); `/v1/ready` returned 200 `database: up`. **Docker Compose path NOT executed**: Docker is not installed on this machine |
+| Both apps build | PASS: `pnpm build` exit 0 (API `nest build`; web `next build`, Next 16.5.1 Turbopack) |
+| Health responds | PASS: built API `GET /v1/health` 200, `GET /v1/ready` 200 (DB up) / 503 `NOT_READY` (DB stopped), `/docs` 200; built web `GET /health` 200, `GET /` 200, proxy `GET /api/v1/health` 200 |
+| No secrets committed | PASS: only `*.example` env files; `.gitignore` excludes `.env*`; pattern scan found only intentional synthetic placeholders (CI throwaway DB password, `change-me-local-only`, a test string). Not a git repository yet, so nothing has been committed |
+
+### Changed files (all new; existing contract files untouched apart from this file)
+- Root: `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.nvmrc`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.prettierrc.json`, `.prettierignore`, `eslint.config.mjs`, `README.md`, `PROGRESS.md` (updated)
+- CI: `.github/workflows/ci.yml`
+- `packages/config`: `package.json`, `eslint.config.js`, `tsconfig.base.json`, `tsconfig.library.json`, `tsconfig.nest.json`, `tsconfig.next.json`
+- `packages/constants`, `packages/types`, `packages/validators`: `package.json`, `tsconfig.json`, `tsconfig.build.json`, `src/index.ts`, tests (`src/index.test.ts`, `vitest.config.ts`; types has no runtime and no tests)
+- `apps/api`: `package.json`, `nest-cli.json`, `tsconfig.json`, `tsconfig.build.json`, `vitest.config.ts`, `vitest.integration.config.ts`, `.env.example`; `src/main.ts`, `src/app.module.ts`, `src/app.setup.ts`, `src/config/{env.ts,config.module.ts,env.spec.ts}`, `src/common/{express.d.ts,request-id.middleware.ts,app-http.exception.ts,http-exception.filter.ts}`, `src/database/{database-health.ts,pg-database-health.ts,database.module.ts}`, `src/health/{health.controller.ts,health.service.ts,health.dto.ts,health.module.ts,health.service.spec.ts}`; `test/{create-test-app.ts,app.e2e-spec.ts,readiness.integration-spec.ts}`
+- `apps/web`: `package.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, `vitest.config.ts`, `.env.example`, `src/app/{layout.tsx,page.tsx,globals.css}`, `src/app/health/{route.ts,route.test.ts}`
+- Infrastructure/docs: `infrastructure/docker/docker-compose.yml`, `infrastructure/docker/.env.example`, `docs/design/README.md`
+
+### Migrations
+None. The Prisma schema and migrations are Phase 2 scope.
+
+### Commands executed and exit codes (final run, project directory)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install` | 1, then 0 | First run failed with `ERR_PNPM_IGNORED_BUILDS` (@scarf/scarf, @swc/core). Fixed by explicitly denying both in `allowBuilds`; rerun exit 0 |
+| `pnpm format:check` | 1, then 0 | 10 files unformatted; `pnpm format` applied; recheck exit 0 |
+| `pnpm lint` | 1, then 0 | 12 errors fixed (see decisions); `--max-warnings=0`, 0 problems |
+| `pnpm typecheck` | 1, then 0 | 5 API errors fixed (Express request augmentation, `import type` in decorated signatures, Swagger property type) |
+| `pnpm test` | 0 | constants 3/3, validators 14/14, web 1/1, API 24/24 (3 files: config, service, e2e). **42 tests passed** |
+| `DATABASE_URL=… pnpm test:integration` | 0 | 1/1 against real PostgreSQL 18 |
+| `pnpm build` | 0 | packages, API and web built |
+| Built API + web runtime smoke (curl) | n/a | All endpoints as listed above |
+| Invalid `DATABASE_URL` startup | 1 (expected) | Fails fast with variable name only; secret value not printed |
+| `pnpm --filter @tracegh/api dev` (60 s timeout) | 143 (timeout SIGTERM, expected) | Watch compile "Found 0 errors", API listened, then stopped |
+| Fresh copy: `install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, `build`, `test:integration` | all 0 | |
+
+### Test coverage of note
+Envelope `{data}` / `{code,message,requestId,details?}`; `/health` live while DB down; `/ready` 200/503; real pg probe against an unreachable address reports down without leaking credentials; unknown route 404 envelope; malformed JSON 400; 101 kB+ body 413; request-ID reuse and unsafe-ID replacement; Helmet CSP/nosniff, no `x-powered-by`; CORS allows only `APP_ORIGIN`; Swagger documents both endpoints, the error schema and the 503 response, and can be disabled; env validation never echoes values.
+
+### Skipped checks and reasons
+- **Docker Compose (`pnpm db:up`)** not executed: Docker is not installed. The compose file uses verified tag `postgres:18.7-alpine`, a loopback-only port and a health check, but it is untested here.
+- **GitHub Actions CI** not executed: the directory is not a git repository and nothing has been pushed. Action majors (checkout v7, setup-node v7, pnpm/action-setup v6) checked against latest GitHub releases.
+- **Playwright/E2E browser tests** not set up: there are no UI journeys before the design gate. Planned for later phases.
+
+### Security/privacy checks
+Helmet, exact-origin CORS with credentials, 100 kB JSON/urlencoded limit, `ValidationPipe` whitelist + forbidNonWhitelisted, safe request IDs (log-injection resistant), generic 500 messages, DB errors logged by code only (log scan for password/port/user: 0 matches), `/health` exposes no version/dependency info, `Cache-Control: no-store` on probes, web Permissions-Policy denies geolocation/camera/microphone by default, Postgres bound to 127.0.0.1, dependency install scripts denied by default, no paid services added.
+
+### Decisions and deviations (for review)
+1. **Versions** (verified on npm 2026-12-12, exact pins): Next 16.5.1, React 19.3.1, NestJS 12.6.3, TypeScript **6.0.3** (not 7.0.2: typescript-eslint 8.75 and eslint-config-next require <6.1; Nest CLI bundles ~6.0), ESLint **9.39.5** (not 10: eslint-plugin-react/import/jsx-a11y support only ≤9), Vitest 5.1.2, Zod 4.6.7, Tailwind 4.3.5, pg 8.23.1, Node 24, pnpm 12.21.0. Prisma `latest` is `8.0.0-rc.43` (a release candidate); recommend stable **7.10.1** for Phase 2.
+2. **ESM throughout**: NestJS 12 is ESM-only, so all packages use `"type": "module"` with NodeNext resolution.
+3. **Vitest for all tests** (IMPLEMENTATION.md allows Jest/Vitest): Jest with ESM is fragile. The API uses `unplugin-swc` so decorator metadata for Nest DI is emitted.
+4. **Readiness probe uses `pg` directly** behind a `DATABASE_HEALTH` interface. Prisma (also pg-based via `@prisma/adapter-pg`) can implement the same contract in Phase 2 without changing the controller.
+5. **Shared packages compile to `dist/`**; root scripts build them first (no Turborepo added).
+6. **Env loading**: API reads `apps/api/.env` via Node's built-in `process.loadEnvFile`, validated with Zod. Phase 2+ keys are documented in `.env.example` but not yet read.
+7. **Web is a placeholder page only.** No tokens, fonts, shadcn, PWA or theme work, pending the Phase 4 design gate. Same-origin proxy `/api/v1/*` → `API_ORIGIN/v1/*` configured.
+8. **Lint rule overrides** (scoped, with comments): `consistent-type-imports` off for the API (Nest DI needs runtime class references); `no-unsafe-class-instance-assignment` off for the API (Nest types options as classes but documents object literals); `no-unsafe-*` off in tests for supertest's `any` bodies.
+9. **`allowBuilds`**: `@scarf/scarf` (install telemetry) and `@swc/core` postinstall denied; verified that the SWC native binary works without it.
+10. Prettier ignores `*.md` so the user-authored contract documents are never reformatted.
+
+### Blockers / manual checks for the user
+- Docker is not installed. To verify the Docker path: install Docker Desktop (free for personal/small use; check eligibility), then `cp infrastructure/docker/.env.example infrastructure/docker/.env && pnpm db:up`, set `DATABASE_URL` in `apps/api/.env`, run `pnpm test:integration`. Local fallback (documented in README): a disposable cluster from installed PostgreSQL 18 binaries.
+- Not a git repository: `git init` and the first commit/push require your authorization. CI runs only once pushed to GitHub.
+- Phase 6 note: the web `Permissions-Policy` currently denies geolocation and must be changed to `geolocation=(self)` when consent-based sharing is implemented.
+
+### User approval (actual message/date)
+Phase 1 was authorized by "Start Phase 1 of TraceGH" (2026-12-12). Approved implicitly by the user's "phase 2" message (2026-12-12), which authorized Phase 2.
+
+### Next eligible phase
+Phase 2 — Database/auth (requires explicit approval). Live Google OAuth verification will additionally require user-supplied Google credentials.
+
+---
+
+## Phase 2 record
+
+- **Phase / status / date:** Phase 2 Database/auth / COMPLETE (manual live Google OAuth test passed after the owner supplied credentials) / 2026-12-12.
+- **Authorization:** user message "phase 2" (2026-12-12), recorded as approval of Phase 1 and authorization of Phase 2.
+- **Scope and acceptance criteria:** schema, constraints, migration, synthetic seed, auth and RBAC guards, Google OAuth configuration, privacy endpoints. Acceptance: migrate a clean DB; register/login/logout/refresh tests; mocked OAuth tests plus a manual configured test; CSRF and cross-account denial tests. Missing Google credentials explicitly block live OAuth verification.
+
+### Acceptance result
+| Criterion | Result |
+|---|---|
+| Migrate clean DB | PASS: every integration run creates an empty `tracegh_it_*` database, applies `prisma migrate deploy`, asserts all migrations finished, then drops it. `prisma migrate diff` (DB vs schema) reports an empty diff, so no drift |
+| Register/login/logout/refresh tests | PASS: 10 integration tests (registration and normalisation, duplicate 409, validation and over-posting 400, generic 401, rotation, reuse detection revoking the whole sign-in, logout revoking a copied access token immediately, refresh after logout 401) |
+| OAuth mocked tests | PASS: 8 integration tests with a mocked Google client (state, nonce and PKCE S256 binding, first sign-in creates a verified OAuth-only account, repeat sign-in reuses it, forged state, missing transaction cookie, provider error, failed exchange, unverified email, no silent linking by email, recent-sign-in reauthentication) and 6 unit tests of ID-token verification with locally generated RS256 keys (valid, unverified email, wrong nonce, audience, issuer, expired) |
+| OAuth manual configured test | PASS (2026-12-12): owner-supplied Google Web client, callback `http://localhost:4000/v1/auth/google/callback`. `GET /v1/auth/google` returned 302 to Google with `redirect_uri`, `state`, `nonce`, `code_challenge_method=S256` and an HttpOnly Lax `tgh_oauth` cookie. The owner signed in in a real browser, landed on `APP_ORIGIN/?auth=success` and saw their profile at `GET /v1/me`. DB check: one `USER`/`ACTIVE` account with no password hash and `verifiedAt` set; one `google` identity linked to it; one active refresh session stored as a hash only; audit `AUTH_OAUTH_REGISTER`/`SUCCESS` with actor and request ID. API log (31 lines): 0 matches for email addresses, JWTs, authorization codes, tokens or secrets. Unconfigured case still returns 503 `OAUTH_NOT_CONFIGURED` (tested) |
+| CSRF tests | PASS: e2e tests for a missing token, a header/cookie mismatch, a foreign Origin, the allowed origin, and token cookie attributes; unit tests for forged, unsigned and foreign-key tokens. Login and register are CSRF-protected too |
+| Cross-account denial tests | PASS: user B cannot revoke user A's session (404, A unaffected; B's list excludes A's); USER and MODERATOR get 403 on the admin audit log; demotion, suspension and deletion take effect on the very next request |
+
+### Changed files
+- Root: `package.json` (lint runs `prisma generate`; `db:migrate`, `db:seed`), `pnpm-workspace.yaml` (`allowBuilds` for `prisma`/`@prisma/engines`), `pnpm-lock.yaml`, `.gitignore` (`src/generated/`), `.prettierignore`, `README.md`, `PROGRESS.md`
+- `packages/config/eslint.config.js` (ignore generated client)
+- `packages/constants/src/index.ts` (CSRF header, roles, account limits, deletion phrase, proposed auth defaults, OAuth result reasons, new error codes); `packages/types/src/index.ts` (profile, CSRF, session and audit DTOs); `packages/validators/src/index.ts` (+tests: email normalisation, register/login schemas)
+- `apps/api`: `package.json`, `tsconfig.json`, `prisma.config.ts`, `.env.example`, `vitest.integration.config.ts`; `prisma/schema.prisma`, `prisma/migrations/20261212091107_init/migration.sql`, `prisma/migrations/migration_lock.toml`
+- `apps/api/src`: `app.module.ts`, `app.setup.ts`, `config/env.ts` (+spec), `common/{crypto.ts,express.d.ts,http-exception.filter.ts}`, `prisma/{prisma.service.ts,prisma.module.ts,prisma-database-health.ts,seed.ts}`, `audit/{audit.service.ts,audit.module.ts}`, `auth/` (`auth.controller.ts`, `auth.service.ts`, `auth.module.ts`, `auth-context.ts`, `cookies.ts`, `csrf.service.ts`, `password.service.ts`, `token.service.ts`, `refresh-session.service.ts`, `profile.ts`, `dto/auth.dto.ts`, `decorators/*`, `guards/{auth,csrf,roles}.guard.ts`, `google/google-oauth.{client,service}.ts`, specs), `users/{me.controller.ts,me.service.ts,me.dto.ts,users.module.ts}`, `admin/{admin-audit.controller.ts,admin.module.ts}`, `health/{health.controller.ts,health.module.ts}`
+- Removed: `src/database/pg-database-health.ts`, `src/database/database.module.ts` (readiness now via Prisma, as planned in Phase 1)
+- `apps/api/test`: `create-test-app.ts`, `app.e2e-spec.ts`, `integration/{global-setup.ts,test-client.ts}`, `{auth,oauth,schema,readiness}.integration-spec.ts`
+
+### Migrations
+`20261212091107_init`: all 21 models from IMPLEMENTATION.md §3, enums, foreign keys and indexes (all FKs, time ranges), plus hand-written SQL:
+- CHECK constraints: normalised email, display name length, refresh/session expiry after creation, session maximum 24 h, latitude [-90,90], longitude [-180,180], accuracy ≥ 0, clientEventId length, prefix digits, prefix effective range, evidence size > 0, tower radius > 0.
+- Append-only trigger on `consent_records`; the only allowed update is pseudonymising the actor to NULL.
+- Applied with `prisma migrate deploy` (non-destructive). No resets outside disposable test databases.
+- 2026-12-12: also applied with `prisma migrate deploy` (exit 0) to the owner's local `tracegh` database (PostgreSQL 18.7, port 5432) after a read-only check confirmed it was empty; `prisma migrate status`: up to date. That database now holds the owner's Google test account.
+
+### Commands executed and exit codes (final runs)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm --filter @tracegh/api add …` | 1, then 0 | `ERR_PNPM_IGNORED_BUILDS` for prisma/@prisma/engines; allowed explicitly; reinstall exit 0 |
+| `prisma validate` / `prisma generate` | 0 | |
+| `prisma migrate dev --name init --create-only`, then `prisma migrate deploy` | 0 | Applied to the disposable dev DB; `migrate status` up to date; `migrate diff` empty |
+| `pnpm format:check` | 1, then 0 | Generated Prisma client flagged; excluded from Prettier/ESLint (git-ignored generated code) |
+| `pnpm lint` | 1, then 0 | 7 errors fixed (prisma.config.ts added to tsconfig, nullish coalescing, optional chain, unsafe `any` in tests, empty class in spec) |
+| `pnpm typecheck` | 0 | |
+| `pnpm test` | 0 | constants 3, validators 21, web 1, API 58: **83 passed** |
+| `DATABASE_URL=… pnpm test:integration` | 0 | **40 passed** (auth 19, schema 11, OAuth 8, readiness 2); temporary databases dropped (0 left) |
+| Mutation check (reuse detection disabled) | expected fail | Reuse test failed as intended; file restored |
+| `pnpm build` | 0 | |
+| `prisma db seed` without `SEED_USER_PASSWORD` | 1 (expected) | Refuses; no default password |
+| `prisma db seed` with a synthetic password (twice) | 0 | 4 `*.tracegh.test` accounts; idempotent |
+| Built API smoke (curl): CSRF → login (mixed-case email) → `/me` → admin audit → refresh → logout → `/me` | n/a | 403 without CSRF, 200, 200, 200, 200, 204, 401; `/auth/google` 503; Swagger 14 paths; API log scan for secrets/passwords/hashes/tokens: 0 matches |
+| Fresh copy (no node_modules/dist/generated/.env): `install --frozen-lockfile`, format, lint, typecheck, test, test:integration, build | all 0 | |
+| Live OAuth run: `prisma migrate deploy` on owner DB; `pnpm --filter @tracegh/api build`; built API started with throwaway `JWT_SECRET`/`REFRESH_SECRET` passed as process env (not written to `.env`); web dev server | 0, 0 | `/v1/ready` 200 (database up); browser sign-in PASS (see acceptance table) |
+
+### Skipped checks and reasons
+- **Docker Compose / GitHub CI**: still not executable here (no Docker, not a git repo). Carried over from Phase 1. CI needs no change: the service container user can `CREATE DATABASE`.
+- **Email verification / password reset**: not implemented. No email delivery is configured, and DESIGN.md forbids fake delivery. Needs a decision (see below).
+
+### Security/privacy checks
+Argon2id (19 MiB, t=2, p=1) with a dummy hash to equalise timing on unknown accounts. HttpOnly cookies (`__Host-` prefix when secure). Short-lived HS256 access JWTs; separate HKDF-derived keys for access tokens, OAuth state and CSRF. Refresh tokens stored only as HMAC, rotated, with reuse detection and atomic claim. Every request re-checks the session family, user status and role in the database. Signed double-submit CSRF plus an Origin allowlist on all mutations. Per-IP auth rate limit (429 tested). OAuth with state, nonce, PKCE S256 and a verified `email_verified`, never linking by email. Audit entries carry identifiers and outcomes only. Account deletion pseudonymises audit, consent, report, review and dispute references. Export and deletion require reauthentication. No coordinates in logs. Admin role grants no location access (no location endpoints exist yet).
+
+### Decisions and deviations (for review)
+1. **Prisma 7.10.1** (stable) with `@prisma/adapter-pg`; generated client in `apps/api/src/generated` (git-ignored; generated by build/test/lint scripts). Prisma install scripts allowed (needed for the migration engine).
+2. **Nullable foreign keys for pseudonymisation**: `FraudReport.reporterId`, `ReportReview.moderatorId`, `ReportDispute.requesterId`, `ConsentRecord.actorId` and `AuditLog.actorId` use `ON DELETE SET NULL` so moderation, consent and audit history survive account deletion without identifying the person.
+3. **Enum values chosen** where §3 left them open: `UserStatus` ACTIVE/SUSPENDED; `ReviewDecision` APPROVE/REJECT; `DisputeStatus` OPEN/UPHELD/DISMISSED; `AuditOutcome` SUCCESS/FAILURE/DENIED. `RegisteredDevice.enrollmentCredentialHash` is nullable until enrollment completes (Phase 6/7).
+4. **Endpoints added beyond the §4 table** (all self-scoped): `GET /v1/auth/csrf`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id`, `POST /v1/me/export`. `GET /v1/admin/audit` (in the table) was implemented now to exercise RBAC.
+5. **CSRF key derived from `JWT_SECRET`** via HKDF rather than adding a new environment key; §7's key list is unchanged.
+6. **Refresh policy (PROPOSED)**: 15-minute access, 7-day sliding refresh, strict rotation. Two tabs refreshing at the same moment would trigger reuse detection and sign the user out, so the Phase 4+ client must serialise refreshes.
+7. **Registration returns 409 for an existing email**, which reveals whether an account exists (enumeration). Mitigated by rate limiting; a non-enumerating flow needs email delivery. Logged for Phase 11.
+8. **Google sign-in result is a redirect** to `APP_ORIGIN/?auth=success|error&reason=…`. The web page that handles it arrives after the design gate.
+9. **OAuth-only reauthentication**: export/delete require a sign-in within `REAUTH_WINDOW_MINUTES` (default 10).
+10. **Seed** creates only four synthetic `*.tracegh.test` accounts; no allocation data (Phase 3 requires a verified NCA source).
+
+### Blockers / decisions requiring approval
+- **Email delivery decision**: verification and password reset need a configured free provider, or approval of a clearly labelled local-only test mode. Until then accounts stay `verifiedAt = null` and there is no password reset.
+- Carried over: Docker not installed; not a git repository (commit/push need authorization).
+- Owner's `apps/api/.env` still has empty `JWT_SECRET` and `REFRESH_SECRET` (the live test passed them as process env). Set two distinct random values of 32+ characters before running the API from `.env` alone.
+
+### User approval (actual message/date)
+Approved implicitly by the user's "phase 3" message (2026-12-12), which authorized Phase 3.
+
+### Next eligible phase
+Phase 3, Number intelligence (requires explicit approval). It also requires a verified official NCA number-allocation source before any prefix data is imported.
+
+---
+
+## Phase 3 record
+
+- **Phase / status / date:** Phase 3 Number intelligence / COMPLETE / 2026-12-12. Authorized by the user's "phase 3" message.
+- **Scope and acceptance criteria:** parsing, source-backed prefix import, provider abstraction disabled for privileged operations, lookup DTOs and rate limits. Acceptance: local/international equivalent; malformed/non-GH rejected; unknown prefix handled; current carrier never guessed; no bulk enumeration; Swagger examples.
+
+### Official source verification
+- **Source used:** NCA, "Presentation of national ITU-T E.164 numbering plan for country code +233 - Ghana", https://www.nca.org.gh/wp-content/uploads/2021/11/NUMBERING-PLAN-FOR-GHANA.pdf, downloaded 2026-12-12 from nca.org.gh (the regulator's own domain), 10 pages, SHA-256 `8b081d3465d27f5ded01809346af48e1a46ab7e96d4e5d44fc1662384e5eb7a1`. Read in full, not from a summary.
+- **Imported:** only section 1.1 mobile NDC rows that name an assignee: 20 and 50 Ghana Telecom; 23 GLO Mobile Ghana; 24, 54 and 55 MTN Ghana; 26 and 56 Airtel Ghana Ltd; 27 and 57 Millicom Ghana Ltd.; 28 Kasapa Telecoms Ltd; 29 National Security. Names exactly as published.
+- **Not imported:** 21, 22, 25 (mobile broadband), 51, 52, 53, 58 and 59, because the source names no assignee (lookups return UNKNOWN); fixed-line area codes 30-39 and their blocks, because they map to service areas and TraceGH must not infer location from digits; special numbering resources (07, 08, 09, short codes).
+- **Cross-check:** ITU Operational Bulletin No. 1349 (15.IX.2026), Ghana notice: assigns fixed-line blocks only (MTN, NDC 30-39), so no imported row changes. Wikipedia and other secondary lists (which show, for example, 059 as MTN) were not used as sources.
+- Unit test pins the committed dataset to exactly these 12 rows and the source hash.
+
+### Acceptance result
+| Criterion | Result |
+|---|---|
+| Local/international equivalent | PASS: `0240000001`, `+233240000001`, `233 24 000 0001`, `00233240000001`, dashed and `(0)` forms give identical results (unit and integration) |
+| Malformed/non-GH rejected | PASS: 400 `INVALID_PHONE_NUMBER` with reason `NOT_GHANA` (UK, US, Nigeria), `MALFORMED` (letters, extensions, symbols, empty, over 32 characters) or `INVALID_LENGTH` (national number not 9 digits); the input is not echoed back |
+| Unknown prefix handled | PASS: 059, 053 and fixed-line 030 return `allocationStatus: UNKNOWN`, `originalProvider: null`; before any import, `datasetVersion: null`; a prefix dropped from a newer snapshot returns UNKNOWN, not stale data |
+| Current carrier never guessed | PASS: `currentProvider` is always null with status `UNAVAILABLE`; exact response key list asserted (no identity, location, region or area fields); the carrier seam has one disabled implementation and no enable switch |
+| No bulk enumeration | PASS: one number per request (arrays and extra fields 400); per-account limits per minute and per day, malformed attempts counted, 429 with Retry-After, other accounts unaffected; no list, search or export of numbers; history opt-in and masked |
+| Swagger examples | PASS: lookup, providers and history documented with 200/400/401/403/429; examples use the fictional `024 000 0000` / `+233240000000` or masked `+233 24 *** **00`; e2e test asserts no other number appears in the document |
+
+### Changed files
+- **New, API:** `apps/api/prisma/allocations/nca-numbering-plan-2021-11.json`; `apps/api/src/numbers/`: `allocation-dataset.ts` (schema, loader, transactional idempotent importer), `import-allocations.cli.ts`, `allocation.service.ts` (longest-prefix match, dataset version, providers), `current-carrier.provider.ts` (disabled seam), `report-signal.service.ts`, `lookup-history.service.ts`, `lookup-rate-limit.guard.ts`, `numbers.service.ts`, `numbers.controller.ts`, `lookups.controller.ts`, `numbers.module.ts`, `dto/numbers.dto.ts`, `numbers.spec.ts`; `apps/api/test/numbers.integration-spec.ts`
+- **New, shared:** `packages/validators/src/phone.ts` (+`phone.test.ts`)
+- **Modified:** `packages/constants/src/index.ts` (Ghana numbering facts, rejection reasons, proposed lookup limits, report labels and threshold, disclaimers, `INVALID_PHONE_NUMBER`); `packages/types/src/index.ts` (lookup, allocation, provider and history DTOs); `packages/validators/src/index.ts` and `package.json` (`libphonenumber-js` 1.13.18, `@tracegh/types`); `apps/api/src/app.module.ts`; `apps/api/src/config/env.ts` (`LOOKUP_RATE_LIMIT_PER_MINUTE`, `LOOKUP_RATE_LIMIT_PER_DAY`); `apps/api/.env.example`; `apps/api/package.json` (`db:import-allocations`); `apps/api/src/prisma/seed.ts` (comment); `apps/api/test/app.e2e-spec.ts` (Swagger test); `pnpm-lock.yaml`; `README.md`; this file
+
+### Migrations
+None. The Phase 2 schema (`network_providers`, `number_prefixes` with prefix CHECK and `unique(prefix, effectiveFrom)`, `lookup_history`, `fraud_reports.numberKey`) already covered Phase 3. Data enters through `db:import-allocations`, not a migration.
+
+### Commands executed and exit codes (final run, repository root)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm format:check` | 0 | First run failed on 6 new files (line wrapping); fixed with Prettier on those files only |
+| `pnpm lint` | 0 | First run: 5 errors (unused parameter, 3 untyped test calls, redundant `String()`); fixed |
+| `pnpm typecheck` | 0 | One intermediate error after the lint fix (spec called the narrowed method with an argument); fixed by typing through the interface |
+| `pnpm test` | 0 | **101 passed**: constants 3, validators 31 (+10 phone), web 1, API 66 (+8 numbers unit, +1 Swagger e2e) |
+| `DATABASE_URL=… pnpm test:integration` | 0 | **57 passed** (+17 numbers: import, equivalence, unknown, field list, rejection, bulk, auth/CSRF, report signal, providers, history opt-in/masking/ownership/cursor/retention/export, longest prefix and snapshot versioning, per-minute and per-day limits); temporary databases left: 0. One earlier run failed on a test bug (regex matched "location" inside `allocationStatus`); replaced with an exact key-list assertion |
+| `pnpm build` | 0 | |
+| `pnpm install --frozen-lockfile` | 0 | Lockfile consistent after adding `libphonenumber-js` |
+| Import CLI against the disposable DB: twice, then with an invalid file | 0, 0, 1 | "7 providers, 12 prefixes, 0 earlier allocations closed" both times; invalid file rejected with field-level messages |
+| Built API HTTP smoke (port 4100, disposable DB) | n/a | Anonymous lookup 401; `+233 24 000 0001` → MTN Ghana, current carrier null, NO_REPORTS, NCA-NNP-2021-11; 059 → UNKNOWN; UK → 400 NOT_GHANA; history shows masked entry only; limit 5/min → 429 with `Retry-After: 60`; providers list; Swagger has the 3 new paths; API log (38 lines): 0 number matches, 0 secret/token matches |
+
+Integration tests and the smoke test ran on the disposable PostgreSQL 18 cluster (port 55432), now stopped. The owner's `tracegh` database on port 5432 was not touched in this phase; the dataset has not been imported there.
+
+### Skipped checks and reasons
+- **Docker Compose / GitHub CI:** still not run (Docker not installed; the repository now exists but has no commits or remote). CI needs no change for this phase.
+- **Fresh-copy install:** replaced by an in-place `pnpm install --frozen-lockfile` (exit 0); the only dependency change is one exact-pinned package.
+- **Web UI:** none in this phase; frontend work waits for the Phase 4 design gate.
+
+### Security/privacy checks
+No raw numbers stored: history keeps `+233 24 *** **NN` only, and fraud-report keys are HMAC-SHA256 with `NUMBER_HMAC_KEY` (separate from JWT secrets, validated distinct). Lookups are not audited or logged, so submitted numbers appear nowhere server-side unless the user opts into masked history. History is owner-scoped, including cursors (another user's cursor returns 400), retained 7 days (purged on every read and write) and included masked in the account export. Report signal counts APPROVED reports only and returns no reporter or report text. Responses are `Cache-Control: no-store`. Every lookup response carries fixed disclaimers (original allocation is not current carrier; names may have changed; no identity or location; reports are allegations).
+
+### Decisions and deviations (for review)
+1. **Dataset scope:** only mobile codes with a named assignee in the official NCA PDF. 059, 053 and others return UNKNOWN even where secondary sources name an operator. A newer official NCA source would be imported as a new dataset version.
+2. **Operator names as published** (Ghana Telecom, Millicom Ghana Ltd., Kasapa Telecoms Ltd, etc.), not current brand names; renaming without an official source would be fabrication. A disclaimer says names may have changed.
+3. **NDC 29, "National Security",** is included because the NCA publishes it. Say if you want it excluded.
+4. **effectiveFrom = 2021-11-01**, the NCA publication month (from the upload path); the source gives no assignment dates.
+5. **Fixed-line area codes excluded** so no response can imply a region.
+6. **History opt-in is per lookup** (`saveToHistory`, default false), which needs no schema change; a saved account-level preference can come with the UI.
+7. **PROPOSED values:** 10 lookups per minute and 100 per day per account; LIMITED_REPORTS for 1-2 approved reports, MULTIPLE_MODERATED_REPORTS from 3. Review before real use.
+8. **Format validity** comes from `libphonenumber-js` metadata (Google's), separate from NCA allocation; for example `059 000 0001` is reported as an invalid pattern though 9 digits long. Neither means the number is or isn't in service.
+9. **Rate-limit storage is in memory** (single instance, as in Phase 2); limits reset on restart.
+10. **Endpoint changes from the API table:** none. Routes match IMPLEMENTATION.md §4.
+
+### Blockers / decisions requiring approval
+- No blockers for Phase 3.
+- Decisions 1-3 and 7 above need your review.
+- Carried over: Docker not installed; git commit/push need your authorization; email delivery decision (Phase 2); `JWT_SECRET`/`REFRESH_SECRET` empty in `apps/api/.env`; to use lookups locally, set `NUMBER_HMAC_KEY` and run `pnpm --filter @tracegh/api db:import-allocations` against your database.
+
+### User approval (actual message/date)
+"phase 4" (2026-12-12). Decisions 1-3 and 7 were not explicitly answered and stay open as proposals.
+
+### Next eligible phase
+Phase 4, Design gate and system (requires explicit approval). Per AGENTS.md it starts with a Claude Design brief from DESIGN.md; you generate and supply all screens; frontend integration stays blocked until you approve the exports.
+
+---
+
+## Phase 4 record
+
+- **Phase / status / date:** Phase 4 Design gate and system / COMPLETE (awaiting approval) / 2026-12-12. Design gate approved; design system implemented and verified.
+- **Scope and acceptance criteria:** write the complete Claude Design brief from DESIGN.md; the project owner generates and supplies all screen exports; the agent reviews desktop/mobile, both themes and all states; record approval and export paths; only then implement tokens, reusable primitives and the app shell. Acceptance: approved screen inventory, visual comparison, keyboard navigation, responsive layout, theme persistence. Without exports the phase stays BLOCKED (IMPLEMENTATION.md §6).
+
+### Done in this step
+- `docs/design/CLAUDE_DESIGN_BRIEF.md` (new): product truths, visual direction from `design-reference.jpeg`, tokens, layout/responsive rules, real API content (lookup fields, verbatim disclaimers, labels, statuses, limits), 23-screen inventory with content and states in 4 batches, components, required outputs, export folder layout and naming, review checklist.
+- `docs/design/README.md`: points to the brief.
+- Claude Design was **not** invoked by the agent; the owner runs it.
+
+### Export reviews
+- 2026-12-12: Overview (screen 05) supplied as HTML at `docs/design/exports/Overview/`. Review in `docs/design/reviews/overview.md`: direction good and close to the reference, all token pairs meet WCAG AA, no horizontal overflow at 390px. Five fixes requested (truncated KPI labels, map label collisions and mobile legend, clipped right rail, awkward wrapping, remove IP-derived sign-in location). Revision 2 (`TraceGH Overview (standalone).html`) fixes all five items plus both minor ones; only small label nits remain, to be handled during implementation. Overview accepted as the reference for the other screens.
+- 2026-12-12: Phone lookup + lookup results (screens 06, 07) supplied as one HTML at `docs/design/exports/phonelookup/`. Review in `docs/design/reviews/phone-lookup.md`: accepted; all 14 states present, disclaimers verbatim, no map/location. Three implementation notes; two owner decisions (masked vs full number in result headline; red colour for 'Multiple moderated reports'). Owner decided 2026-12-12: national format as headline with mask only in 'Saved to history as …'; amber plus icon for both report-signal labels (red only for errors/destructive actions). Owner also chose to finish all 23 designs before any frontend implementation.
+- 2026-12-12: Owner decided that the agent designs the remaining 20 screens itself from the approved exports' tokens, and approves each one; no further Claude Design exports are expected. Screens and status table: `docs/design/screens/` (README.md). 01 landing: approved. 02 login: approved. 03 register: approved. 04 account-recovery: approved (owner accepted proposals: 30 min reset / 24 h verify links, password change signs out other sessions and ends their shares, reporting and sharing need a verified email). 08 live-tracking: approved. 09 share-location: approved (owner chose not to reveal whether an email has an account: the viewer's name appears only after they accept; invalid or own email is the only input error). 10 viewer-invitation: approved. 11 location-history: approved (shows only the owner's own trails; trails shared with you are visible only during the session, in Live Tracking). 12 devices: approved (owner accepted: enrollment codes last 10 minutes and work once, a code only works on a device already signed in to the same account, device names up to 40 characters). 13 lost-device: approved (includes Microsoft Find my device; no police or network numbers until verified). 14 scam-checker: approved (owner accepted: checks share the lookup limits of 10/min and 100/day, categories shown as most/some/few and only with 3+ reports, reports older than 12 months stop counting, number users can dispute from this screen). 15 submit-report: approved (owner accepted: descriptions 20 to 1,000 characters, no photo or screenshot upload, one pending report per number per user). 16 my-reports: approved (owner accepted: "Not approved" instead of "Rejected", withdrawing deletes the text and also works after approval, not-approved text deleted after 30 days, one re-review request per report). 17 notifications: approved (accepted: notifications kept 30 days, declined invitations notify the sender only, opened from a header bell with no sidebar entry). 18 settings: approved (accepted: sessions show a coarse browser and OS label derived from the user agent, never IP or location; new notification preferences with sign-in alerts always on; email not changeable until email delivery exists). 19 telecom-lab: approved (accepted: up to 10 scenarios per user with at most 20 towers and 20 devices each; names or labels that look like phone numbers are rejected). 20 admin-overview: approved (admins only, not moderators; active shares shown as a single total). 21 moderation: approved (numbers in report text removed automatically before review; reason of 10–500 characters required for every decision, shown to reporters only when not approved; moderators can't review their own reports or disputes; upholding a dispute stops counting only the reports it lists; moderators and admins both use the page). 22 audit-logs: approved (API to return a masked actor ID and add action/outcome/date filters; events kept 12 months, not editable, no export; failed sign-ins show "No account" as actor; refused admin pages logged as ACCESS_DENIED). 23 system-states: approved (accepted: failed requests don't count against lookup limits; an expired session doesn't stop running shares, which continue to their end time; private data is cleared from the screen on session expiry; nothing private is cached offline).
+- 2026-12-12: all 23 screens approved. Phase 4 design gate passed.
+
+### Acceptance result
+| Criterion | Result |
+|---|---|
+| Approved screen inventory | MET: 23 of 23 approved. Exports: `docs/design/exports/Overview/`, `docs/design/exports/phonelookup/` (screens 05–07). Agent-designed: `docs/design/screens/01–04, 08–23` |
+| Visual comparison (1440/1024/768/390) | PASS: `/design-system` screenshotted by Playwright at all four widths in both themes and compared with the approved kit (`docs/design/screens/_kit`): same tokens, density, sidebar, status styles and DEMO tags. Feature screens are compared when each is built in its phase |
+| Keyboard navigation | PASS: skip link first and focuses main; sidebar in order; mobile drawer and dialog trap focus, close with Escape and return focus; tabs and segmented controls work with arrow keys; labelled icon buttons; field errors linked by aria-describedby |
+| Responsive layout | PASS: no horizontal overflow at 1440/1024/768/390; sidebar 220px (≥1024), 64px icon rail (768–1023), drawer (<768); desktop collapse/expand |
+| Theme persistence | PASS: dark default; choice stored and kept across reloads and pages; applied by an inline head script before first paint (verified with app JavaScript blocked); invalid stored value falls back to dark |
+| Accessibility scan | PASS: axe-core WCAG 2.0/2.1 A and AA, dark and light, 1440 and 390: 0 violations |
+
+### Design system implementation (2026-12-12, after design approval)
+- **Tokens:** `apps/web/src/app/globals.css`, colour values copied from the approved kit (dark default, light alternative, synthetic-simulation purple kept separate), exposed to Tailwind 4 via `@theme inline`; compact type scale (10–26px), 4–10px radii, reduced-motion rule, `scroll-padding-top` so focus is never hidden under the sticky sharing bar. Inter bundled locally (`@fontsource-variable/inter`, OFL); no font or icon CDN.
+- **Theme:** `src/lib/theme.ts` (inline head script, `applyTheme`, storage key `tracegh-theme`), `components/theme/theme-toggle.tsx` (subscribes to `<html data-theme>`).
+- **Primitives (`src/components/ui`, shadcn-style with cva):** Button (primary/default/ghost/danger/link; 44px touch, 40px desktop), Input, Textarea, PasswordInput, native Select, Field (label/hint/error wiring), Checkbox, Switch (Radix), Badge (+ DemoTag; warn/ok/info/error/neutral/synthetic), Banner, Card/CardHeader/Inset/KeyValueList, Skeleton, Dialog (Radix), Table (scrollable focusable region), Tabs (Radix), Segmented (native radios), KpiCard, BarList, EmptyState.
+- **Map controls (`src/components/map`):** MapControls, MapLegend (closed by default under 768px), MapAttribution; map rendering itself is Phase 5.
+- **Shell (`src/components/shell`):** AppShell (skip link, main landmark, rail + Radix drawer), Sidebar (approved nav order; admin section by role), PageHeader (menu, title, tools, notification bell, theme toggle), SharingBar (offline: "Reconnect to stop sharing" disabled), AuthLayout, Brand; UI state in Zustand (`src/stores/ui-store.ts`).
+- **Pages:** `/design-system` (living reference, all figures synthetic and labelled), styled 404 (`not-found.tsx`), placeholder home linking to it. Feature screens are built in their own phases.
+- **Tests:** Vitest + Testing Library (`src/**/*.test.ts(x)`, jsdom per file); Playwright (`apps/web/e2e`, `playwright.config.ts`) against a production build using the installed Google Chrome (`channel: 'chrome'`, no browser download). Root script `pnpm test:e2e`; CI step added after build.
+- **Dependencies added (exact pins, all free/OSS):** lucide-react 1.89.0, @fontsource-variable/inter 5.3.1, clsx 2.1.1, tailwind-merge 3.7.3, class-variance-authority 0.7.1, radix-ui 1.8.4, zustand 5.1.0; dev: @testing-library/react 16.3.3, @testing-library/dom 10.4.2, @testing-library/user-event 14.6.15, jsdom 31.2.0, @vitejs/plugin-react 6.3.1, @playwright/test 1.66.0, @axe-core/playwright 4.14.1. pnpm had auto-added `minimumReleaseAgeExclude` entries for lucide-react 1.91.0 and Inter 5.3.2 (published today); I removed the exclusions and pinned the previous releases instead, so the supply-chain age policy stays intact.
+
+### Commands executed and exit codes (final run, repository root)
+| Command | Result |
+|---|---|
+| `pnpm format:check` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm typecheck` | exit 0 |
+| `pnpm test` | exit 0: constants 3, validators 31, web 16, api 66 tests passed |
+| `pnpm build` | exit 0 (web routes: `/`, `/design-system`, `/_not-found`, `/health`) |
+| `pnpm --filter @tracegh/web test:e2e` | exit 0: 26 passed |
+| `pnpm install --frozen-lockfile --offline` | exit 0 |
+
+First runs failed and were fixed: strict-type errors (optional `ref`/`onClick` under `exactOptionalPropertyTypes`); lint `set-state-in-effect` in the theme toggle (rewritten with `useSyncExternalStore`); lint on two test files; e2e found real defects, all fixed: the show-password button jumped down when pressed (press effect overrode its centring transform), the mobile drawer did not return focus to the menu button, wide tables were not keyboard-scrollable, the light-theme amber badge was 4.49:1 (tint reduced to reach 4.5:1), and the Radix radio group ignored arrow keys (Segmented rebuilt on native radios).
+
+### Skipped checks
+- `pnpm test:integration`: not re-run; the API and database are unchanged in this step (last pass: 57 tests, Phase 3 / Docker verification).
+- GitHub CI (including the new e2e step): not executed; the repository has no remote.
+
+### Decisions and deviations (for review)
+1. **Login and register are separate screens** (ids `login`, `register`), so the brief lists 23 screens against 22 rows in DESIGN.md.
+2. **Coverage rule:** default state in all 4 combinations (1440/390 × dark/light); each extra state at least in desktop dark and mobile light; tablet 1024/768 frames only for overview, live-tracking, lookup-results and location-history. DESIGN.md asks for every state in both themes and layouts; this rule reduces the frame count. Say if you want full coverage.
+3. **Overview content mapped to TraceGH:** user-scoped KPIs, "Active sharing" panel in place of the reference heat map, "Original allocation of my lookups" chart (labelled not current carrier), platform-wide moderated categories (demo), report signals donut, alerts.
+4. **Satellite/terrain shown disabled** with an explanation; basemap is plain vector, not the reference's satellite imagery.
+5. **Report categories in the brief are proposed** (Mobile money scam, Impersonation, Fake prize or lottery, Investment scam, Phishing SMS or link, Other); final list is set in Phase 8.
+6. **Stale location threshold shown as 2 minutes** in the brief, proposed; final value set in Phase 6.
+7. **Light-theme amber badge tint lowered** from 12% to 5% so 11px amber text meets 4.5:1 (axe measured 4.49:1). Colours themselves unchanged.
+8. **Segmented controls use native radio inputs** instead of Radix RadioGroup (arrow keys were unreliable); same look as the designs.
+9. **Selects are native** (styled), for keyboard, screen-reader and mobile-picker support.
+10. **Sidebar links point to the planned routes** (`/overview`, `/lookup`, `/live`, …, `/admin/*`), which are built in later phases; until then they show the styled 404.
+11. **`/design-system` reference page** ships with the app as a development reference. Say if you want it hidden from production builds.
+12. **Theme stored in `localStorage`** (per device, not per account) and applied by an inline script in `<head>`. A future Content Security Policy needs a nonce or hash for that script.
+
+### Docker Compose verification (carried over from Phase 1)
+Docker 27.0.3 / Compose v2.28.1 installed by the owner. `infrastructure/docker/.env` generated (git-ignored, random password, `POSTGRES_PORT=55433` because the owner's PostgreSQL uses 5432).
+| Command | Result |
+|---|---|
+| `pnpm db:up` | exit 0 after 18 min (image pull through Docker Desktop proxy); container `healthy`, bound to `127.0.0.1:55433` only |
+| `prisma migrate deploy` (Compose DB) | exit 0, all migrations applied |
+| `pnpm --filter @tracegh/api db:import-allocations` | exit 0, 7 providers, 12 prefixes |
+| `pnpm test:integration` (DATABASE_URL to Compose DB) | exit 0, 5 files, 57 tests passed; 0 `tracegh_it_*` databases left |
+| `pnpm db:down` | exit 0; container and network removed, volume `tracegh_tracegh-postgres` kept |
+
+### Blockers
+- None for Phase 4.
+- Component sheet, token file and checklist (brief section 9) are covered by the shared kit in `docs/design/screens/_kit/` (`kit.css` tokens, shared components) and the per-screen reviews; no separate documents were produced.
+- Carried over: git commit/push need authorization; email delivery decision; Phase 3 decisions 1-3 and 7.
+
+### User approval (actual message/date)
+Design gate: "approved, record phase 4 approval" (2026-12-12), after each screen was approved individually. Design system build authorised: "yes, build the design system" (2026-12-12). Approval of the completed phase: pending.
+
+### Next eligible phase
+Phase 5, Mapping (MapLibre GL, free licensed tiles to be verified, Ghana regions, map layers), only after you approve Phase 4.
+
+---
+
+## Phase record template
+- Phase / status / date:
+- Scope and acceptance criteria:
+- Changed files:
+- Migrations:
+- Commands executed and exit codes:
+- Test results and manual verification:
+- Skipped checks and reasons:
+- Security/privacy checks:
+- Decisions and deviations:
+- Blockers:
+- User approval (actual message/date):
+- Next eligible phase:

@@ -1,0 +1,180 @@
+# TraceGH
+
+Ghana-focused phone intelligence, digital safety and consent-based location sharing **proof of concept**.
+
+> A phone number is never used to locate or identify a person. There is no covert tracking,
+> subscriber lookup or real telecom positioning. Location sharing is consent-based only.
+> See `IMPLEMENTATION.md` §1 for product boundaries.
+
+Project contracts: [AGENTS.md](AGENTS.md), [IMPLEMENTATION.md](IMPLEMENTATION.md),
+[DESIGN.md](DESIGN.md), [PROGRESS.md](PROGRESS.md). Work proceeds phase by phase with explicit
+approval; current status is in PROGRESS.md.
+
+## Repository layout
+
+```text
+apps/web               Next.js App Router web client (PWA features in later phases)
+apps/api               NestJS REST API under /v1 (Socket.IO added in the sharing phase)
+packages/types         Shared DTO contracts (types only)
+packages/validators    Shared pure Zod validators
+packages/constants     Versioned metadata and proposed defaults
+packages/config        Shared TypeScript and ESLint configuration
+infrastructure/docker  Local PostgreSQL (Docker Compose)
+docs/design            Approved design exports (Phase 4)
+```
+
+## Prerequisites
+
+- Node.js 24 (`.nvmrc`)
+- pnpm 12.21+ (`corepack enable` or install pnpm; version pinned in `package.json#packageManager`)
+- PostgreSQL 18: Docker (recommended) **or** any local PostgreSQL instance
+
+## Setup
+
+```bash
+pnpm install --frozen-lockfile
+
+# Environment (copy examples; replace placeholder values locally, never commit .env files)
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+cp infrastructure/docker/.env.example infrastructure/docker/.env
+```
+
+In `apps/api/.env`, set `DATABASE_URL`, and generate `JWT_SECRET` and `REFRESH_SECRET`
+(two different values, at least 32 characters each):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+### Database
+
+With Docker:
+
+```bash
+pnpm db:up     # starts postgres:18.7-alpine on 127.0.0.1:5432 and waits for its health check
+pnpm db:down
+```
+
+Without Docker, point `DATABASE_URL` in `apps/api/.env` at any PostgreSQL 18 database you
+control. A disposable cluster can be created with the PostgreSQL binaries, for example:
+
+```bash
+initdb -D ./.pgdata -U tracegh -A scram-sha-256 --pwprompt
+pg_ctl -D ./.pgdata -o "-p 55432 -c listen_addresses=127.0.0.1" -l ./.pgdata/pg.log start
+createdb -h 127.0.0.1 -p 55432 -U tracegh tracegh
+# DATABASE_URL=postgresql://tracegh:<password>@127.0.0.1:55432/tracegh
+```
+
+(`.pgdata/` is git-ignored.)
+
+Apply migrations and (optionally) create synthetic demo accounts:
+
+```bash
+pnpm db:migrate                               # prisma migrate deploy (non-destructive)
+SEED_USER_PASSWORD='<12+ chars>' pnpm db:seed  # admin/moderator/ama/kofi @tracegh.test
+```
+
+The seed refuses to run in production, has no default password and does not create
+number-allocation data. Import the verified NCA allocation dataset separately:
+
+```bash
+pnpm --filter @tracegh/api db:import-allocations   # idempotent; see Number intelligence
+```
+Schema changes during development: `pnpm --filter @tracegh/api db:migrate:dev`.
+
+## Scripts (repo root)
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Build shared packages, then run API (`:4000`, watch) and web (`:3000`) |
+| `pnpm build` | Build packages and both apps |
+| `pnpm lint` | ESLint (strict type-aware rules, Next/React/a11y rules for web) |
+| `pnpm format` / `pnpm format:check` | Prettier |
+| `pnpm typecheck` | `tsc --noEmit` for every workspace |
+| `pnpm test` | Unit and e2e tests (Vitest); no database required |
+| `pnpm test:integration` | API integration tests against PostgreSQL. `DATABASE_URL` must name a server where the user may `CREATE DATABASE`; each run creates, migrates and drops a temporary `tracegh_it_*` database |
+| `pnpm db:migrate` / `pnpm db:seed` | Apply migrations / seed synthetic demo accounts |
+| `pnpm db:up` / `pnpm db:down` | Local Docker PostgreSQL |
+
+Shared packages compile to `dist/`; root scripts build them first automatically.
+
+## Health endpoints
+
+| Endpoint | Meaning |
+|---|---|
+| `GET http://localhost:4000/v1/health` | API liveness: `{"data":{"status":"ok"}}` |
+| `GET http://localhost:4000/v1/ready` | API readiness: 200 when PostgreSQL is reachable, otherwise 503 `NOT_READY` |
+| `GET http://localhost:3000/health` | Web liveness |
+| `GET http://localhost:3000/api/v1/health` | Same-origin proxy from web to API |
+| `http://localhost:4000/docs` | Swagger UI (`/docs-json` for OpenAPI JSON; `SWAGGER_ENABLED=false` disables) |
+
+API conventions: success `{ data, meta? }`; errors `{ code, message, requestId, details? }`.
+Every response carries `x-request-id`.
+
+## Authentication (Phase 2)
+
+- Email/password (Argon2id) and Google sign-in (authorization code + state + nonce + PKCE).
+- HttpOnly cookies: short-lived access JWT (`tgh_at`, SameSite=Lax) and rotating opaque refresh
+  token (`tgh_rt`, SameSite=Strict). Reusing a rotated refresh token revokes that sign-in.
+  With `COOKIE_SECURE` (default in production) cookies use the `__Host-` prefix.
+- CSRF: call `GET /v1/auth/csrf`, then send the token as `x-csrf-token` on every
+  POST/PATCH/DELETE (including login and register). The token rotates at sign-in.
+- Roles (`USER`, `MODERATOR`, `ADMIN`) are read from the database on every request.
+- Privacy: `GET /v1/me`, `GET|DELETE /v1/me/sessions[/:id]`, `POST /v1/me/export`,
+  `DELETE /v1/me` (export/delete require the password, or a recent sign-in for Google-only
+  accounts; delete also requires the phrase `DELETE MY ACCOUNT`).
+
+### Google OAuth setup (owner-supplied credentials)
+
+1. Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application).
+2. Authorised redirect URI: `http://localhost:4000/v1/auth/google/callback` (and the deployed
+   API URL later).
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` in `apps/api/.env`.
+   Without them `GET /v1/auth/google` returns 503 `OAUTH_NOT_CONFIGURED`.
+4. After sign-in the API redirects to `APP_ORIGIN/?auth=success` or
+   `?auth=error&reason=<code>`. A Google account whose email matches an existing account is
+   refused (`account_exists`); accounts are never linked by email alone.
+
+## Number intelligence (Phase 3)
+
+All routes need a signed-in session; mutations need the CSRF header.
+
+| Route | Purpose |
+|---|---|
+| `POST /v1/numbers/lookup` | One Ghana number per request: format checks, original range allocation, moderated report signal |
+| `GET /v1/numbers/providers` | Allocation metadata (provider, prefixes, source URL, dataset version) |
+| `GET /v1/lookups` / `DELETE /v1/lookups` | Your own opt-in history (masked numbers, 7 days) / clear it |
+
+- **Input:** local (`024 XXX XXXX`), `+233`, `233` and `00233` forms normalise to the same
+  E.164 number. Non-Ghana numbers, letters, extensions and national numbers that are not
+  exactly 9 digits return 400 `INVALID_PHONE_NUMBER` with `details.reason`.
+- **Allocation data:** `apps/api/prisma/allocations/nca-numbering-plan-2021-11.json`,
+  transcribed from the NCA's published numbering plan (source URL and SHA-256 in the file).
+  Only mobile codes the source assigns to a named operator are included; anything else
+  returns allocation `UNKNOWN`. Fixed-line area codes are excluded on purpose (no location
+  inference). Operator names are as published and may have changed since.
+- **Never returned:** current carrier (always `null`; numbers can be ported), subscriber
+  identity, activity or location. The carrier seam (`CURRENT_CARRIER_PROVIDER`) has only a
+  disabled implementation and no switch to enable another.
+- **Report signal:** counts APPROVED fraud reports only, as neutral labels. Needs
+  `NUMBER_HMAC_KEY`; without it the label is `UNAVAILABLE`.
+- **Limits:** `LOOKUP_RATE_LIMIT_PER_MINUTE` (default 10) and `LOOKUP_RATE_LIMIT_PER_DAY`
+  (default 100) per account, malformed attempts included, plus the global per-IP limit.
+  There is no bulk lookup or export.
+- **New datasets:** add a JSON file in the same format (each file is a full snapshot) and run
+  `pnpm --filter @tracegh/api db:import-allocations <path>`. Earlier allocations close
+  where the new snapshot starts.
+
+## Security notes
+
+- Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.
+- CORS allows only `APP_ORIGIN`; Helmet headers; 100 kB body limit; DTO whitelist validation.
+- Logs never include connection strings, secrets, coordinates or request bodies.
+- Dependency install scripts are denied by default (`pnpm-workspace.yaml#allowBuilds`).
+- Zero paid services. Hosting candidates in IMPLEMENTATION.md §7 are unverified.
+
+## CI
+
+`.github/workflows/ci.yml` runs frozen install, format check, lint, typecheck, unit/e2e tests,
+integration tests against a PostgreSQL service container, and build.

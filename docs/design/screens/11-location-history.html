@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 11 Location history (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .lh { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .map-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .map-card .map { height: 560px; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .rail { display: flex; flex-direction: column; gap: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--inset); }
+  .seg button { all: unset; cursor: pointer; padding: 0 12px; height: 32px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent-fg); }
+  .seg button:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: -2px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; text-align: right; font-weight: 500; }
+  .pts { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pts th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .pts td { padding: 7px 8px; border-bottom: 1px dashed var(--border); }
+  .pts tr:last-child td { border-bottom: 0; }
+  .pts td.r, .pts th.r { text-align: right; }
+  .pts .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--primary-fg); margin-right: 6px; vertical-align: 1px; }
+  .pts .dot.s { background: var(--accent-fg); }
+  .pts .dot.e { background: var(--danger); }
+  .note { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .note lucide-icon { padding-top: 1px; flex: none; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); box-shadow: 0 2px 8px #0003; }
+  .chip.ok lucide-icon { color: var(--primary-fg); }
+  .empty { text-align: center; padding: 20px 12px; display: grid; gap: 6px; justify-items: center; color: var(--muted); }
+  .custom { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+  .custom .field { flex: 1 1 140px; }
+  @media (max-width: 1023px) { .lh { grid-template-columns: 1fr; } .map-card .map { height: 460px; } }
+  @media (max-width: 767px) {
+    .map-card { padding: 8px; } .map-card .map { height: 340px; }
+    .seg { width: 100%; } .seg button { flex: 1; justify-content: center; padding: 0 6px; }
+  }
+</style>
+</head>
+<body data-nav="location-history" data-states="trail,custom-range,loading,no-consent,empty-range,purged,delete-confirm,deleted">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Location history</h1>
+      <p>Trails from your own sharing sessions where you chose to keep history. Only you can see them after a session ends.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="lh">
+    <section class="card map-card" aria-labelledby="mapH">
+      <div class="card-h">
+        <div><h2 class="panel" id="mapH">Trail · Galaxy A14</h2><p>12 Dec, 13:54 – 14:12 (Africa/Accra). Each point shows its accuracy.</p></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="seg" role="group" aria-label="Time range">
+            <button aria-pressed="false" data-go="trail" id="rHour">Last hour</button>
+            <button aria-pressed="true" data-go="trail" id="rToday">Today</button>
+            <button aria-pressed="false" data-go="custom-range" id="rCustom"><lucide-icon name="calendar" size="14"></lucide-icon>Custom</button>
+          </div>
+          <span class="badge demo">Demo</span>
+        </div>
+      </div>
+      <div class="custom" data-when="custom-range" data-display="flex">
+        <div class="field"><label for="from">From</label><input class="input" id="from" type="datetime-local" value="2026-12-12T13:50" min="2026-12-05T14:12" max="2026-12-12T14:12"></div>
+        <div class="field"><label for="to">To</label><input class="input" id="to" type="datetime-local" value="2026-12-12T14:05" min="2026-12-05T14:12" max="2026-12-12T14:12"></div>
+        <button class="btn btn-primary">Apply</button>
+        <p class="small muted" style="margin:0;flex-basis:100%">Only the last 7 days can be shown. Older points are deleted automatically.</p>
+      </div>
+      <div id="map">
+        <div class="map-overlay" data-when="loading" data-display="grid" style="background:color-mix(in oklab,var(--inset) 80%,transparent)"><div class="skel" style="width:220px;height:14px"></div></div>
+        <div class="map-overlay" data-when="no-consent" data-display="grid"><div class="box">
+          <lucide-icon name="history" size="28"></lucide-icon>
+          <strong>No history for this session</strong>
+          <span class="small muted">You shared "Live only" with Ama on 10 Dec, so no trail was kept. To keep a trail, choose "Live plus history" when you start sharing.</span>
+          <a class="btn btn-primary" href="09-share-location.html" style="margin-top:4px"><lucide-icon name="share-2"></lucide-icon>Share my location</a>
+        </div></div>
+        <div class="map-overlay" data-when="empty-range" data-display="grid"><div class="box">
+          <lucide-icon name="calendar-x" size="28"></lucide-icon>
+          <strong>No points in this time range</strong>
+          <span class="small muted">Nothing was recorded between 10:00 and 12:00 today. This session ran from 13:54 to 14:12.</span>
+          <button class="btn" data-go="trail" style="margin-top:4px">Show the whole session</button>
+        </div></div>
+        <div class="map-overlay" data-when="purged" data-display="grid"><div class="box">
+          <lucide-icon name="archive-x" size="28"></lucide-icon>
+          <strong>This trail was deleted automatically</strong>
+          <span class="small muted">Trails are kept for 7 days. The session from 4 Dec passed that limit on 11 Dec, and its points were removed. Nobody can recover them.</span>
+        </div></div>
+        <div class="map-overlay" data-when="deleted" data-display="grid"><div class="box">
+          <lucide-icon name="circle-check" size="28" style="color:var(--primary-fg)"></lucide-icon>
+          <strong>Trail deleted</strong>
+          <span class="small muted">38 points from 12 Dec, 13:54 – 14:12 were permanently removed.</span>
+        </div></div>
+      </div>
+    </section>
+
+    <div class="rail">
+      <section class="card" aria-labelledby="sessH" style="display:grid;gap:10px">
+        <div class="card-h"><div><h2 class="panel" id="sessH">Session</h2><p>Your sessions with history in the last 7 days.</p></div></div>
+        <div class="field">
+          <label for="sess" class="sr-only">Session</label>
+          <select class="input" id="sess">
+            <option selected>Galaxy A14 → Ama Owusu · 12 Dec 13:54–14:12</option>
+            <option>Galaxy A14 → Ama Owusu · 10 Dec · live only</option>
+            <option>Galaxy A14 → Kwame Asante · 4 Dec · expired</option>
+          </select>
+        </div>
+        <div data-when="loading" data-display="grid" style="gap:8px"><div class="skel" style="height:96px"></div></div>
+        <dl class="kv" data-when="trail custom-range empty-range delete-confirm" data-display="grid">
+          <dt>Viewer</dt><dd>Ama Owusu</dd>
+          <dt>Scope</dt><dd>Live plus history</dd>
+          <dt>Points</dt><dd>38</dd>
+          <dt>Kept until</dt><dd>19 Dec, 14:12</dd>
+        </dl>
+        <p class="note" data-when="trail custom-range empty-range delete-confirm" data-display="flex"><lucide-icon name="eye-off" size="14"></lucide-icon><span>Ama could see this trail only while the session was active. Now only you can.</span></p>
+        <button class="btn btn-danger" data-go="delete-confirm" data-when="trail custom-range empty-range delete-confirm" data-display="flex"><lucide-icon name="trash-2"></lucide-icon>Delete this trail</button>
+      </section>
+
+      <section class="card" aria-labelledby="ptsH" style="display:grid;gap:8px" data-when="trail custom-range delete-confirm" data-display="grid">
+        <div class="card-h"><div><h2 class="panel" id="ptsH">Points</h2><p id="ptsSub">Newest first · 8 of 38</p></div></div>
+        <table class="pts">
+          <thead><tr><th>Time</th><th class="r">Accuracy</th><th class="r">Since previous</th></tr></thead>
+          <tbody id="ptsBody"></tbody>
+        </table>
+        <button class="btn btn-ghost"><lucide-icon name="chevrons-down"></lucide-icon>Show 8 more</button>
+        <p class="note"><lucide-icon name="info" size="14"></lucide-icon><span>Points are listed by time only. Exact coordinates aren't shown or exported here.</span></p>
+      </section>
+
+      <section class="card" data-when="loading" data-display="grid" style="gap:8px"><div class="skel" style="height:14px;width:40%"></div><div class="skel" style="height:180px"></div></section>
+    </div>
+  </div>
+
+  <div class="dlg-scrim" data-when="delete-confirm" data-display="grid">
+    <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgH" aria-describedby="dlgD">
+      <h2 id="dlgH"><lucide-icon name="triangle-alert"></lucide-icon>Delete this trail?</h2>
+      <p id="dlgD" class="muted" style="margin:0">All <strong style="color:var(--text)">38 points</strong> from 12 Dec, 13:54 – 14:12 will be permanently deleted. This can't be undone. The sharing session itself is already over.</p>
+      <div class="b"><button class="btn" data-go="trail">Cancel</button><button class="btn btn-danger" data-go="deleted"><lucide-icon name="trash-2"></lucide-icon>Delete trail</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script src="_kit/ghana.js"></script>
+<script src="_kit/map.js"></script>
+<script>
+  var m = TG.map(document.getElementById('map'), {
+    view: [-0.5, 5.49, 0.04, 5.8],
+    focus: ['GH-AA'],
+    label: 'Map of Accra with the trail of your own Galaxy A14 for the selected session',
+    legend: [
+      ['background:var(--primary-fg)', 'Trail point'],
+      ['background:var(--accent-fg)', 'Session start'],
+      ['background:var(--danger)', 'Session end'],
+      ['border:1px solid var(--primary-fg);background:color-mix(in oklab,var(--primary-fg) 15%,transparent)', 'Accuracy of last point'],
+    ],
+  });
+  /* Synthetic trail (fictional, for design only). */
+  var T = [[-0.33, 5.56], [-0.31, 5.575], [-0.295, 5.59], [-0.28, 5.6], [-0.262, 5.612], [-0.245, 5.62], [-0.228, 5.628], [-0.21, 5.633], [-0.2, 5.62]];
+  var TR = [
+    { lon: T[0][0], lat: T[0][1], label: 'Start 13:54', color: 'var(--accent-fg)', left: true },
+    { lon: -0.2, lat: 5.62, label: 'End 14:12 · ±14 m', color: 'var(--danger)', acc: 14, trail: T, trailColor: 'var(--primary-fg)' },
+  ];
+  var TRC = [
+    { lon: T[1][0], lat: T[1][1], label: '13:50 (range start)', color: 'var(--accent-fg)', left: true },
+    { lon: T[6][0], lat: T[6][1], label: '14:05 · ±16 m', color: 'var(--danger)', acc: 16, trail: T.slice(1, 7), trailColor: 'var(--primary-fg)' },
+  ];
+  var P = { trail: TR, 'delete-confirm': TR, 'custom-range': TRC };
+  var ROWS = [['14:12:04', '±14 m', '30 s', 'e'], ['14:11:34', '±12 m', '30 s'], ['14:11:04', '±15 m', '31 s'], ['14:10:33', '±18 m', '30 s'], ['14:10:03', '±40 m', '2 min 12 s'], ['14:07:51', '±16 m', '30 s'], ['14:07:21', '±13 m', '30 s'], ['14:06:51', '±14 m', '29 s']];
+  var ROWS_C = [['14:05:02', '±16 m', '30 s', 'e'], ['14:04:32', '±14 m', '30 s'], ['14:04:02', '±13 m', '31 s'], ['14:03:31', '±15 m', '30 s'], ['14:03:01', '±17 m', '30 s'], ['14:02:31', '±14 m', '30 s'], ['14:02:01', '±12 m', '30 s'], ['14:01:31', '±14 m', '29 s']];
+  function rows(R) { document.getElementById('ptsBody').innerHTML = R.map(function (r) {
+    return '<tr><td><span class="dot' + (r[3] ? ' ' + r[3] : '') + '"></span>' + r[0] + '</td><td class="r">' + r[1] + '</td><td class="r">' + r[2] + (r[2].indexOf('min') > 0 ? ' <span class="badge warn" style="margin-left:4px">Gap</span>' : '') + '</td></tr>';
+  }).join(''); }
+  function paint(s) {
+    m.draw(P[s] || []);
+    var custom = s === 'custom-range';
+    rows(custom ? ROWS_C : ROWS);
+    document.getElementById('rToday').setAttribute('aria-pressed', String(!custom && s !== 'empty-range'));
+    document.getElementById('rCustom').setAttribute('aria-pressed', String(custom || s === 'empty-range'));
+    document.getElementById('ptsSub').textContent = custom ? 'Newest first · 8 of 31 in range' : 'Newest first · 8 of 38';
+  }
+  document.addEventListener('tg:state', function (e) { paint(e.detail); });
+  paint(document.body.dataset.state);
+</script>
+</body>
+</html>

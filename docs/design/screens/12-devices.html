@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 12 My devices (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .dv { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .rail { display: flex; flex-direction: column; gap: 12px; }
+  .devs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .dev { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+  .dev.cur { border-color: color-mix(in oklab, var(--primary-fg) 55%, transparent); }
+  .dev.off { opacity: 0.7; }
+  .dev-ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+  .dev.cur .dev-ic { color: var(--primary-fg); }
+  .dev-main { min-width: 0; display: grid; gap: 4px; }
+  .dev-name { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 600; }
+  .dev-meta { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .dev-meta span { display: inline-flex; gap: 4px; align-items: center; }
+  .dev-act { display: flex; gap: 6px; }
+  .dev-act .btn { --h: 32px; padding: 0 10px; font-size: 12px; }
+  .btn-danger-outline { background: transparent; border-color: var(--danger); color: var(--danger); }
+  .sub-h { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 8px 0 0; }
+  .code { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 0.18em; font-variant-numeric: tabular-nums; padding: 10px 14px; border-radius: 8px; background: var(--inset); border: 1px dashed var(--border-strong); text-align: center; }
+  .code.dead { color: var(--muted); text-decoration: line-through; }
+  .steps { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .empty { text-align: center; padding: 28px 12px; display: grid; gap: 8px; justify-items: center; color: var(--muted); }
+  .empty strong { color: var(--text); }
+  .pane { display: grid; gap: 10px; }
+  @media (max-width: 1023px) { .dv { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .dev { grid-template-columns: auto minmax(0, 1fr); }
+    .dev-act { grid-column: 1 / -1; }
+    .dev-act .btn { flex: 1; }
+  }
+</style>
+</head>
+<body data-nav="devices" data-states="list,enroll-this,enroll-code,code-expired,redeem-code,none,revoke-confirm,revoked,loading" data-sharing-when="list enroll-this enroll-code code-expired redeem-code revoke-confirm">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">My devices</h1>
+      <p>Only devices you enroll can share their location, and only with people you choose. You can revoke a device at any time.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="banner ok" data-when="revoked" data-display="flex" style="margin-bottom:12px" role="status"><lucide-icon name="circle-check"></lucide-icon><span><strong>Galaxy A14 was revoked.</strong> Its share with Ama stopped and her view was cleared. To use this phone again, enroll it again.</span></div>
+
+  <div class="dv">
+    <section class="card" aria-labelledby="devH" style="display:grid;gap:10px">
+      <div class="card-h"><div><h2 class="panel" id="devH">Your devices</h2><p>Times in Africa/Accra. "Last seen" is the last time the device opened TraceGH.</p></div></div>
+
+      <div data-when="loading" data-display="grid" style="gap:8px"><div class="skel" style="height:72px"></div><div class="skel" style="height:72px"></div></div>
+
+      <div class="empty" data-when="none" data-display="grid">
+        <lucide-icon name="smartphone" size="28"></lucide-icon>
+        <strong>No devices enrolled</strong>
+        <span class="small">Enroll the phone or computer you're using now to share its location. Nothing is shared just by enrolling.</span>
+        <button class="btn btn-primary" data-go="enroll-this" style="margin-top:4px"><lucide-icon name="plus"></lucide-icon>Enroll this device</button>
+      </div>
+
+      <ul class="devs" data-when="list enroll-this enroll-code code-expired redeem-code revoke-confirm revoked" data-display="grid">
+        <li class="dev cur" data-when="list enroll-this enroll-code code-expired redeem-code revoke-confirm" data-display="grid">
+          <span class="dev-ic"><lucide-icon name="smartphone"></lucide-icon></span>
+          <div class="dev-main">
+            <div class="dev-name">Galaxy A14 <span class="badge info">This device</span><span class="badge ok"><lucide-icon name="radio" size="12"></lucide-icon>Sharing with Ama</span></div>
+            <div class="dev-meta"><span><lucide-icon name="globe" size="12"></lucide-icon>Chrome on Android</span><span>Enrolled 2 Dec</span><span>Last seen now</span></div>
+          </div>
+          <div class="dev-act"><button class="btn"><lucide-icon name="pencil" size="14"></lucide-icon>Rename</button><button class="btn btn-danger-outline" data-go="revoke-confirm"><lucide-icon name="ban" size="14"></lucide-icon>Revoke</button></div>
+        </li>
+        <li class="dev">
+          <span class="dev-ic"><lucide-icon name="laptop"></lucide-icon></span>
+          <div class="dev-main">
+            <div class="dev-name">Work laptop</div>
+            <div class="dev-meta"><span><lucide-icon name="globe" size="12"></lucide-icon>Edge on Windows</span><span>Enrolled 28 Nov</span><span>Last seen 10 Dec, 17:40</span></div>
+          </div>
+          <div class="dev-act"><button class="btn"><lucide-icon name="pencil" size="14"></lucide-icon>Rename</button><button class="btn btn-danger-outline"><lucide-icon name="ban" size="14"></lucide-icon>Revoke</button></div>
+        </li>
+        <li class="dev">
+          <span class="dev-ic"><lucide-icon name="tablet"></lucide-icon></span>
+          <div class="dev-main">
+            <div class="dev-name">Family tablet <span class="badge warn"><lucide-icon name="clock" size="12"></lucide-icon>Not seen for 9 days</span></div>
+            <div class="dev-meta"><span><lucide-icon name="globe" size="12"></lucide-icon>Safari on iPadOS</span><span>Enrolled 14 Nov</span><span>Last seen 3 Dec, 08:12</span></div>
+          </div>
+          <div class="dev-act"><a class="btn" href="13-lost-device.html"><lucide-icon name="search-x" size="14"></lucide-icon>Lost?</a><button class="btn btn-danger-outline"><lucide-icon name="ban" size="14"></lucide-icon>Revoke</button></div>
+        </li>
+        <li class="sub-h" aria-hidden="true">Revoked</li>
+        <li class="dev off" data-when="revoked" data-display="grid">
+          <span class="dev-ic"><lucide-icon name="smartphone"></lucide-icon></span>
+          <div class="dev-main">
+            <div class="dev-name">Galaxy A14 <span class="badge">Revoked today, 14:15</span></div>
+            <div class="dev-meta"><span>Chrome on Android</span><span>Enrolled 2 Dec</span></div>
+          </div>
+        </li>
+        <li class="dev off">
+          <span class="dev-ic"><lucide-icon name="smartphone"></lucide-icon></span>
+          <div class="dev-main">
+            <div class="dev-name">Old Tecno <span class="badge">Revoked 1 Dec</span></div>
+            <div class="dev-meta"><span>Chrome on Android</span><span>Enrolled 2 Oct</span></div>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <div class="rail">
+      <section class="card pane" aria-labelledby="addH">
+        <div class="card-h"><div><h2 class="panel" id="addH">Add a device</h2><p>Enrolling never shares anything by itself.</p></div></div>
+
+        <div class="pane" data-when="list none revoked revoke-confirm loading" data-display="grid">
+          <button class="btn btn-primary btn-block" data-go="enroll-this"><lucide-icon name="plus"></lucide-icon>Enroll this device</button>
+          <button class="btn btn-block" data-go="enroll-code"><lucide-icon name="key-round"></lucide-icon>Enroll another device with a code</button>
+          <button class="btn btn-ghost btn-block" data-go="redeem-code"><lucide-icon name="keyboard"></lucide-icon>I have a code</button>
+        </div>
+
+        <div class="pane" data-when="enroll-this" data-display="grid">
+          <div class="field"><label for="lbl">Name this device</label><input class="input" id="lbl" value="Galaxy A14" maxlength="40" aria-describedby="lblH"><div class="hint" id="lblH">Shown to people you share with. Up to 40 characters. Don't use your phone number.</div></div>
+          <p class="small muted" style="margin:0">Detected: Chrome on Android. TraceGH stores the name, browser type and dates. No phone number, IMEI or hardware ID.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-go="list"><lucide-icon name="check"></lucide-icon>Enroll</button><button class="btn" data-go="list">Cancel</button></div>
+        </div>
+
+        <div class="pane" data-when="enroll-code" data-display="grid">
+          <p class="small muted" style="margin:0">Use this to add a device you're not using right now.</p>
+          <div class="code" aria-label="Enrollment code K7Q 4M2">K7Q·4M2</div>
+          <div class="small" style="display:flex;justify-content:space-between;gap:8px"><span class="muted">One use only</span><span>Expires in <strong style="font-variant-numeric:tabular-nums">09:42</strong></span></div>
+          <ol class="steps">
+            <li>On the other device, sign in to <strong>your</strong> TraceGH account.</li>
+            <li>Open <strong>My devices</strong> and choose <strong>I have a code</strong>.</li>
+            <li>Enter the code and name the device.</li>
+          </ol>
+          <p class="small muted" style="margin:0;display:flex;gap:6px"><lucide-icon name="shield-alert" size="14" style="padding-top:2px;flex:none"></lucide-icon><span>Never give this code to anyone. It only works on a device signed in to your own account.</span></p>
+          <button class="btn" data-go="list"><lucide-icon name="x"></lucide-icon>Cancel code</button>
+        </div>
+
+        <div class="pane" data-when="redeem-code" data-display="grid">
+          <p class="small muted" style="margin:0">Got a code from another device signed in to your account? Enter it here to enroll this one.</p>
+          <div class="field"><label for="rc">Enrollment code</label><input class="input" id="rc" value="K7Q 4M2" autocomplete="one-time-code" style="letter-spacing:0.14em;font-weight:600"></div>
+          <div class="field"><label for="rl">Name this device</label><input class="input" id="rl" value="Work laptop" maxlength="40"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-go="list"><lucide-icon name="check"></lucide-icon>Enroll</button><button class="btn" data-go="list">Cancel</button></div>
+        </div>
+
+        <div class="pane" data-when="code-expired" data-display="grid">
+          <div class="code dead" aria-label="Expired code">K7Q·4M2</div>
+          <div class="banner warn" style="margin:0"><lucide-icon name="clock-alert"></lucide-icon><span><strong>This code expired.</strong> Codes last 10 minutes and work once. Get a new one to continue.</span></div>
+          <button class="btn btn-primary" data-go="enroll-code"><lucide-icon name="rotate-cw"></lucide-icon>Get a new code</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="aboutH" style="display:grid;gap:10px">
+        <h2 class="panel" id="aboutH">About devices</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="user-round-check"></lucide-icon><span><strong>Your own devices only</strong>You can't enroll someone else's phone. Each device must be signed in to your account.</span></li>
+          <li><lucide-icon name="app-window"></lucide-icon><span><strong>Browser location only</strong>A device shares only while TraceGH is open on it, after its browser allows location.</span></li>
+          <li><lucide-icon name="ban"></lucide-icon><span><strong>Revoking stops everything</strong>Active shares from that device end at once. Its trails stay until they expire, or until you delete them.</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="dlg-scrim" data-when="revoke-confirm" data-display="grid">
+    <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgH" aria-describedby="dlgD">
+      <h2 id="dlgH"><lucide-icon name="triangle-alert"></lucide-icon>Revoke Galaxy A14?</h2>
+      <div id="dlgD" style="display:grid;gap:8px">
+        <p class="muted" style="margin:0">This device will no longer be able to share its location.</p>
+        <ul class="steps muted" style="font-size:13px">
+          <li><strong style="color:var(--text)">Your share with Ama stops now</strong>, and her view is cleared.</li>
+          <li>Trails from this device stay in Location History until they expire (19 Dec). You can delete them there.</li>
+          <li>You're using this device now. You'll stay signed in, but it can't share again until you enroll it again.</li>
+        </ul>
+      </div>
+      <div class="b"><button class="btn" data-go="list">Cancel</button><button class="btn btn-danger" data-go="revoked"><lucide-icon name="ban"></lucide-icon>Revoke device</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

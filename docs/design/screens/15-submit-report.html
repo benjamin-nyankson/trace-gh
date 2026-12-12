@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 15 Submit report (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .sr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .stepper { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  .stepper li { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .stepper li b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border-strong); font-size: 11px; }
+  .stepper li.on { color: var(--text); font-weight: 600; }
+  .stepper li.on b { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .stepper li.done b { background: color-mix(in oklab, var(--primary) 25%, transparent); border-color: var(--primary-fg); color: var(--primary-fg); }
+  .stepper { align-items: center; }
+  .stepper li.sep { width: 24px; height: 1px; padding: 0; background: var(--border-strong); flex: none; }
+  .stepper .ck { display: none; }
+  body:is([data-state="form"],[data-state="validation"],[data-state="duplicate"]) .stepper .s1,
+  body:is([data-state="review"],[data-state="loading"]) .stepper .s2 { color: var(--text); font-weight: 600; }
+  body:is([data-state="form"],[data-state="validation"],[data-state="duplicate"]) .stepper .s1 b,
+  body:is([data-state="review"],[data-state="loading"]) .stepper .s2 b { background: var(--primary); border-color: var(--primary); color: #fff; }
+  body:is([data-state="review"],[data-state="loading"]) .stepper .s1 b { background: color-mix(in oklab, var(--primary) 25%, transparent); border-color: var(--primary-fg); color: var(--primary-fg); }
+  body:is([data-state="review"],[data-state="loading"]) .stepper .s1 .n { display: none; }
+  body:is([data-state="review"],[data-state="loading"]) .stepper .s1 .ck { display: inline-block; }
+  .form { display: grid; gap: 14px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .phone { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); overflow: hidden; }
+  .phone.bad { border-color: var(--danger); }
+  .phone .cc { display: flex; align-items: center; padding: 0 12px; border-right: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+  .phone input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; padding: 0 12px; height: 42px; letter-spacing: 0.04em; outline: none; }
+  .opt { font-weight: 400; color: var(--muted); }
+  .cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0; }
+  .cats.bad .cat { border-color: color-mix(in oklab, var(--danger) 60%, var(--border)); }
+  .cat { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); font-size: 13px; cursor: pointer; }
+  .cat input { margin: 2px 0 0; accent-color: var(--primary); }
+  .cat small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .cat.sel { border-color: var(--primary-fg); background: color-mix(in oklab, var(--primary) 12%, var(--inset)); }
+  textarea.input { min-height: 120px; padding: 10px 12px; resize: vertical; line-height: 1.5; height: auto; }
+  .count { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+  .err-msg { display: flex; gap: 6px; align-items: center; color: var(--danger); font-size: 12px; }
+  .warn-box { display: flex; gap: 8px; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: color-mix(in oklab, var(--warning) 10%, var(--surface)); border: 1px solid color-mix(in oklab, var(--warning) 40%, transparent); }
+  .warn-box lucide-icon { color: var(--warning); flex: none; padding-top: 1px; }
+  .act { display: flex; gap: 8px; flex-wrap: wrap; }
+  .review { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13px; }
+  .review dt { color: var(--muted); }
+  .review dd { margin: 0; overflow-wrap: anywhere; }
+  .quote { padding: 10px 12px; border-left: 3px solid var(--border-strong); background: var(--inset); border-radius: 0 8px 8px 0; white-space: pre-wrap; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+  .check input { margin-top: 3px; accent-color: var(--primary); }
+  .done { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 20px 8px; }
+  .done .ic { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--primary) 20%, transparent); color: var(--primary-fg); }
+  .done h2 { margin: 0; font-size: 18px; }
+  .done p { margin: 0; color: var(--muted); max-width: 520px; }
+  .ref { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .flow { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: f; }
+  .flow li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; font-size: 12px; color: var(--muted); }
+  .flow li::before { counter-increment: f; content: counter(f); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--inset); border: 1px solid var(--border); font-size: 11px; color: var(--text); }
+  .flow li strong { color: var(--text); }
+  @media (max-width: 1023px) { .sr { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .two, .cats { grid-template-columns: 1fr; }
+    .review { grid-template-columns: 1fr; gap: 2px; }
+    .review dd { margin-bottom: 8px; }
+    .act .btn { flex: 1; }
+  }
+</style>
+</head>
+<body data-nav="reports" data-states="form,validation,duplicate,review,loading,submitted,unverified">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Report a number</h1>
+      <p>Tell us about a scam call or message. A moderator reviews every report before it counts. Nothing is published until then.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="sr">
+    <div class="col">
+      <section class="card" aria-labelledby="fH" style="display:grid;gap:14px">
+
+        <!-- Email not verified -->
+        <div data-when="unverified" data-display="grid" style="gap:12px">
+          <h2 class="panel" id="fH">Verify your email to report</h2>
+          <div class="banner warn" style="margin:0"><lucide-icon name="mail-warning"></lucide-icon><span><strong>Reporting needs a verified email.</strong> This helps stop fake and bulk reports. Google accounts are already verified.</span></div>
+          <div class="act"><button class="btn btn-primary"><lucide-icon name="mail"></lucide-icon>Send verification email</button><a class="btn" href="14-scam-checker.html"><lucide-icon name="arrow-left"></lucide-icon>Back to Scam checker</a></div>
+        </div>
+
+        <ol class="stepper" aria-label="Progress" data-when="form validation duplicate review loading" data-display="flex">
+          <li class="s1"><b><span class="n">1</span><lucide-icon class="ck" name="check" size="12"></lucide-icon></b><span class="lbl">Details</span></li>
+          <li class="sep" aria-hidden="true"></li>
+          <li class="s2"><b>2</b><span class="lbl">Review and submit</span></li>
+        </ol>
+
+        <!-- Step 1: details -->
+        <form class="form" data-when="form validation duplicate" data-display="grid" onsubmit="return false" novalidate>
+          <div class="banner err" data-when="validation" data-display="flex" style="margin:0" role="alert"><lucide-icon name="circle-alert"></lucide-icon><span><strong>Check 3 fields.</strong> Fix the highlighted fields to continue.</span></div>
+
+          <div class="field">
+            <label for="pn">Number you're reporting</label>
+            <div class="phone" data-when="form duplicate" data-display="flex"><span class="cc">+233</span><input id="pn" inputmode="tel" value="055 012 3456"></div>
+            <div class="phone bad" data-when="validation" data-display="flex"><span class="cc">+233</span><input inputmode="tel" value="055 012" aria-invalid="true" aria-describedby="pnE"></div>
+            <div class="err-msg" id="pnE" data-when="validation" data-display="flex"><lucide-icon name="circle-alert" size="14"></lucide-icon>Enter a 10-digit Ghana number.</div>
+          </div>
+
+          <div class="banner warn" data-when="duplicate" data-display="flex" style="margin:0" role="status"><lucide-icon name="copy"></lucide-icon><span><strong>You already reported this number on 3 Dec.</strong> That report is still waiting for review. You can add details to it instead of sending a second one. <a href="16-my-reports.html">Open my report</a></span></div>
+
+          <div class="field">
+            <span class="label" id="catL">What kind of scam?</span>
+            <fieldset class="cats" aria-labelledby="catL" data-when="form duplicate" data-display="grid">
+              <label class="cat sel"><input type="radio" name="c" checked><span>Mobile money scam<small>Fake transfer, "wrong send", PIN request</small></span></label>
+              <label class="cat"><input type="radio" name="c"><span>Impersonation<small>Pretends to be a bank, network, police or relative</small></span></label>
+              <label class="cat"><input type="radio" name="c"><span>Fake prize or lottery<small>"You've won", pay a fee to collect</small></span></label>
+              <label class="cat"><input type="radio" name="c"><span>Investment scam<small>Guaranteed returns, crypto, doubling money</small></span></label>
+              <label class="cat"><input type="radio" name="c"><span>Phishing SMS or link<small>Message with a link asking you to log in or pay</small></span></label>
+              <label class="cat"><input type="radio" name="c"><span>Other<small>Describe it below</small></span></label>
+            </fieldset>
+            <fieldset class="cats bad" aria-labelledby="catL" aria-describedby="catE" data-when="validation" data-display="grid">
+              <label class="cat"><input type="radio" name="c2"><span>Mobile money scam<small>Fake transfer, "wrong send", PIN request</small></span></label>
+              <label class="cat"><input type="radio" name="c2"><span>Impersonation<small>Pretends to be a bank, network, police or relative</small></span></label>
+              <label class="cat"><input type="radio" name="c2"><span>Fake prize or lottery<small>"You've won", pay a fee to collect</small></span></label>
+              <label class="cat"><input type="radio" name="c2"><span>Investment scam<small>Guaranteed returns, crypto, doubling money</small></span></label>
+              <label class="cat"><input type="radio" name="c2"><span>Phishing SMS or link<small>Message with a link asking you to log in or pay</small></span></label>
+              <label class="cat"><input type="radio" name="c2"><span>Other<small>Describe it below</small></span></label>
+            </fieldset>
+            <div class="err-msg" id="catE" data-when="validation" data-display="flex"><lucide-icon name="circle-alert" size="14"></lucide-icon>Choose a category.</div>
+          </div>
+
+          <div class="field">
+            <label for="ds">What happened?</label>
+            <div class="warn-box" id="dsW"><lucide-icon name="user-x" size="14"></lucide-icon><span><strong>Don't include other people's personal data.</strong> No names, other phone numbers, account numbers, addresses or photos. Describe what the caller or sender did.</span></div>
+            <textarea class="input" id="ds" maxlength="1000" aria-describedby="dsW dsC" data-when="form duplicate">They called saying I'd received money by mistake and asked me to send it back. Then they asked for my mobile money PIN to "reverse" it. I didn't share it and hung up.</textarea>
+            <textarea class="input" aria-invalid="true" aria-describedby="dsW dsE" data-when="validation">Scam</textarea>
+            <div class="count" id="dsC" data-when="form duplicate" data-display="flex"><span>At least 20 characters</span><span>176 / 1000</span></div>
+            <div class="err-msg" id="dsE" data-when="validation" data-display="flex"><lucide-icon name="circle-alert" size="14"></lucide-icon>Add a little more detail: at least 20 characters (4 / 1000).</div>
+          </div>
+
+          <div class="two">
+            <div class="field">
+              <label for="dt">When did it happen? <span class="opt">(optional)</span></label>
+              <input class="input" id="dt" type="date" value="2026-12-11" max="2026-12-12">
+            </div>
+            <div class="field">
+              <label for="rg">Your region <span class="opt">(optional)</span></label>
+              <select class="input" id="rg" aria-describedby="rgH">
+                <option>Prefer not to say</option>
+                <option>Ahafo</option><option>Ashanti</option><option>Bono</option><option>Bono East</option><option>Central</option><option>Eastern</option><option selected>Greater Accra</option><option>North East</option><option>Northern</option><option>Oti</option><option>Savannah</option><option>Upper East</option><option>Upper West</option><option>Volta</option><option>Western</option><option>Western North</option>
+              </select>
+              <div class="hint" id="rgH">Only used in region totals of 10 or more reports. Never your exact location.</div>
+            </div>
+          </div>
+
+          <div class="act">
+            <button class="btn btn-primary" data-go="review">Continue to review<lucide-icon name="arrow-right"></lucide-icon></button>
+            <a class="btn btn-ghost" href="14-scam-checker.html">Cancel</a>
+          </div>
+        </form>
+
+        <!-- Step 2: review -->
+        <div data-when="review loading" data-display="grid" style="gap:14px">
+          <h2 class="panel" style="margin:0">Check your report</h2>
+          <dl class="review">
+            <dt>Number</dt><dd>055 012 3456</dd>
+            <dt>Category</dt><dd>Mobile money scam</dd>
+            <dt>What happened</dt><dd><div class="quote">They called saying I'd received money by mistake and asked me to send it back. Then they asked for my mobile money PIN to "reverse" it. I didn't share it and hung up.</div></dd>
+            <dt>When</dt><dd>11 Dec 2026</dd>
+            <dt>Region</dt><dd>Greater Accra</dd>
+          </dl>
+          <label class="check"><input type="checkbox" checked><span>This is true to the best of my knowledge, and it doesn't include anyone else's personal data. I understand false reports can be rejected and my account limited.</span></label>
+          <div class="act">
+            <button class="btn btn-primary" data-when="review" data-display="flex" data-go="submitted"><lucide-icon name="send"></lucide-icon>Submit for moderation</button>
+            <button class="btn" disabled data-when="loading" data-display="flex"><lucide-icon name="loader-circle"></lucide-icon>Submitting…</button>
+            <button class="btn" data-go="form"><lucide-icon name="pencil"></lucide-icon>Edit</button>
+          </div>
+        </div>
+
+        <!-- Submitted -->
+        <div class="done" data-when="submitted" data-display="grid" role="status">
+          <span class="ic"><lucide-icon name="circle-check" size="28"></lucide-icon></span>
+          <h2>Submitted for moderation</h2>
+          <p>Your report is <strong style="color:var(--text)">not published until a moderator reviews it</strong>. If it's approved, it counts toward this number's signal without showing your name or what you wrote.</p>
+          <p class="small">Reference <span class="ref">RPT-7K2Q-49</span> · You'll get a notification when it's reviewed.</p>
+          <div class="act" style="justify-content:center;margin-top:4px">
+            <a class="btn btn-primary" href="16-my-reports.html"><lucide-icon name="flag"></lucide-icon>View my reports</a>
+            <button class="btn" data-go="form"><lucide-icon name="plus"></lucide-icon>Report another number</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="nxH" style="display:grid;gap:10px">
+        <h2 class="panel" id="nxH">What happens next</h2>
+        <ol class="flow">
+          <li><span><strong>Pending.</strong> Only you and moderators can see your report.</span></li>
+          <li><span><strong>Reviewed.</strong> A moderator approves or rejects it and records a reason.</span></li>
+          <li><span><strong>If approved,</strong> it adds to the number's label. The text and your name are never shown.</span></li>
+          <li><span><strong>You stay in control.</strong> Withdraw it any time in My reports.</span></li>
+        </ol>
+      </section>
+
+      <section class="card" aria-labelledby="gH" style="display:grid;gap:10px">
+        <h2 class="panel" id="gH">A good report</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="message-square-text"></lucide-icon><span><strong>Say what they did</strong>What they asked for, how they contacted you, what they claimed to be.</span></li>
+          <li><lucide-icon name="user-x"></lucide-icon><span><strong>Leave others out</strong>Don't name anyone, or include other numbers, account details or screenshots.</span></li>
+          <li><lucide-icon name="scale"></lucide-icon><span><strong>Reports are allegations</strong>They help warn others but aren't proof. If you lost money, also report to the police and your network.</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

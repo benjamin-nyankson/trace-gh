@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 04 Account recovery (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .icon-hero { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; }
+  .icon-hero.ok { background: color-mix(in oklab, var(--primary) 22%, transparent); color: var(--primary-fg); }
+  .icon-hero.info { background: color-mix(in oklab, var(--accent) 18%, transparent); color: var(--accent-fg); }
+  .icon-hero.warn { background: color-mix(in oklab, var(--warning) 16%, transparent); color: var(--warning); }
+  .steps { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; color: var(--muted); }
+  .steps strong { color: var(--text); font-weight: 600; }
+  .back { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+  .rules { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+  .rules li { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  .rules li.met { color: var(--primary-fg); }
+  .pane { display: flex; flex-direction: column; gap: 16px; }
+</style>
+</head>
+<body data-states="not-configured,request,request-sent,new-password,link-expired,reset-success,verify-pending,verify-success">
+
+<div class="auth">
+  <aside class="auth-side" aria-label="About account recovery">
+    <a class="brand" href="01-landing.html">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span><span class="brand-name">TraceGH</span><br><span class="brand-tag">Lookup · Safety · Consent</span></span>
+    </a>
+    <h2>Get back into your account safely.</h2>
+    <ul>
+      <li><lucide-icon name="mail"></lucide-icon><span><strong>Links go to your email only</strong>We never reset a password over the phone or by SMS.</span></li>
+      <li><lucide-icon name="timer"></lucide-icon><span><strong>Links expire quickly</strong>A reset link works once, for 30 minutes.</span></li>
+      <li><lucide-icon name="log-out"></lucide-icon><span><strong>Other devices are signed out</strong>Changing your password ends every other session.</span></li>
+    </ul>
+    <p class="foot">Proof of concept · Allocation data: NCA Numbering Plan for Ghana (Nov 2021)</p>
+  </aside>
+
+  <main class="auth-main" id="main">
+    <div class="auth-top">
+      <a class="brand" href="01-landing.html"><span class="brand-mark" aria-hidden="true">T</span><span class="brand-name">TraceGH</span></a>
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+    </div>
+
+    <div class="auth-form">
+      <a class="back small" href="02-login.html"><lucide-icon name="arrow-left" size="14"></lucide-icon>Back to sign in</a>
+
+      <!-- Demo reality today: no email provider is configured -->
+      <section class="pane" data-when="not-configured" data-display="flex" aria-labelledby="ncH">
+        <span class="icon-hero warn"><lucide-icon name="mail-x" size="24"></lucide-icon></span>
+        <div>
+          <h1 id="ncH">Password reset isn't available in this demo</h1>
+          <p class="sub">This proof of concept has no email service set up, so we can't send you a reset link. We won't pretend to send one.</p>
+        </div>
+        <div class="banner info"><lucide-icon name="info"></lucide-icon><div class="small"><strong>What you can do</strong>
+          <ol class="steps" style="margin-top:6px">
+            <li>If you signed up with Google, <strong>Continue with Google</strong>. There's no password to reset.</li>
+            <li>Otherwise, ask the person running this demo to reset your account.</li>
+          </ol></div></div>
+        <a class="btn btn-primary btn-block" href="02-login.html" style="--h:44px"><lucide-icon name="log-in"></lucide-icon>Back to sign in</a>
+        <p class="small muted" style="margin:0">Request ID <code>req_7f3a91c2</code> · Code <code>EMAIL_DELIVERY_NOT_CONFIGURED</code></p>
+      </section>
+
+      <!-- When delivery exists: request -->
+      <form class="pane" data-when="request" data-display="flex" novalidate onsubmit="return false" aria-labelledby="rqH">
+        <div>
+          <h1 id="rqH">Reset your password</h1>
+          <p class="sub">Enter the email you signed up with. If it has a TraceGH password, we'll send a reset link.</p>
+        </div>
+        <div class="field">
+          <label for="rEmail">Email</label>
+          <input class="input" id="rEmail" type="email" autocomplete="email" value="ama.mensah@example.com">
+        </div>
+        <button class="btn btn-primary btn-block" style="--h:44px"><lucide-icon name="send"></lucide-icon>Send reset link</button>
+        <p class="small muted" style="margin:0;display:flex;gap:6px"><lucide-icon name="info" size="14" style="padding-top:2px"></lucide-icon><span>Signed up with Google? <a href="02-login.html">Continue with Google</a> instead.</span></p>
+      </form>
+
+      <!-- Sent: neutral wording, never confirms the account exists -->
+      <section class="pane" data-when="request-sent" data-display="flex" aria-labelledby="snH">
+        <span class="icon-hero info"><lucide-icon name="mail-check" size="24"></lucide-icon></span>
+        <div>
+          <h1 id="snH">Check your email</h1>
+          <p class="sub">If an account with a password exists for <strong style="color:var(--text)">am•••@example.com</strong>, a reset link is on its way. It works once and expires in 30 minutes.</p>
+        </div>
+        <ul class="steps"><li>Check your spam or promotions folder</li><li>Make sure you used the email you signed up with</li></ul>
+        <button class="btn btn-block" disabled><lucide-icon name="timer"></lucide-icon>Send again in 45 s</button>
+      </section>
+
+      <!-- Link opened: choose new password -->
+      <form class="pane" data-when="new-password" data-display="flex" novalidate onsubmit="return false" aria-labelledby="npH">
+        <div>
+          <h1 id="npH">Choose a new password</h1>
+          <p class="sub">For <strong style="color:var(--text)">am•••@example.com</strong>. Every other device will be signed out.</p>
+        </div>
+        <div class="field">
+          <label for="np1">New password</label>
+          <div class="pw-wrap"><input class="input" id="np1" type="password" autocomplete="new-password" value="papaya harbour drum" aria-describedby="npRules"><button class="btn btn-ghost btn-icon" type="button" data-pw-toggle="np1" aria-label="Show password" aria-pressed="false"><lucide-icon name="eye"></lucide-icon></button></div>
+          <ul class="rules" id="npRules"><li class="met"><lucide-icon name="circle-check" size="14"></lucide-icon>At least 12 characters</li></ul>
+        </div>
+        <div class="field">
+          <label for="np2">Confirm new password</label>
+          <div class="pw-wrap"><input class="input" id="np2" type="password" autocomplete="new-password" value="papaya harbour drum"><button class="btn btn-ghost btn-icon" type="button" data-pw-toggle="np2" aria-label="Show password" aria-pressed="false"><lucide-icon name="eye"></lucide-icon></button></div>
+          <div class="hint" style="color:var(--primary-fg)"><lucide-icon name="circle-check" size="14"></lucide-icon><span>Passwords match</span></div>
+        </div>
+        <button class="btn btn-primary btn-block" style="--h:44px"><lucide-icon name="key-round"></lucide-icon>Set new password</button>
+      </form>
+
+      <section class="pane" data-when="link-expired" data-display="flex" aria-labelledby="exH">
+        <span class="icon-hero warn"><lucide-icon name="link-2-off" size="24"></lucide-icon></span>
+        <div>
+          <h1 id="exH">This link has expired</h1>
+          <p class="sub">Reset links work once and only for 30 minutes. Request a new one and use the newest email.</p>
+        </div>
+        <a class="btn btn-primary btn-block" href="#request" data-go="request" style="--h:44px"><lucide-icon name="send"></lucide-icon>Request a new link</a>
+      </section>
+
+      <section class="pane" data-when="reset-success" data-display="flex" aria-labelledby="okH">
+        <span class="icon-hero ok"><lucide-icon name="circle-check" size="24"></lucide-icon></span>
+        <div>
+          <h1 id="okH">Password changed</h1>
+          <p class="sub">You can now sign in with your new password. We signed out your other devices and ended any active location shares started from them.</p>
+        </div>
+        <a class="btn btn-primary btn-block" href="02-login.html" style="--h:44px"><lucide-icon name="log-in"></lucide-icon>Sign in</a>
+      </section>
+
+      <!-- Email verification -->
+      <section class="pane" data-when="verify-pending" data-display="flex" aria-labelledby="vpH">
+        <span class="icon-hero info"><lucide-icon name="mail" size="24"></lucide-icon></span>
+        <div>
+          <h1 id="vpH">Verify your email</h1>
+          <p class="sub">We sent a link to <strong style="color:var(--text)">am•••@example.com</strong>. Open it to confirm this address is yours. The link expires in 24 hours.</p>
+        </div>
+        <div class="banner info small"><lucide-icon name="info"></lucide-icon><span>You can look up numbers while you wait. Reporting numbers and sharing your location unlock once your email is verified.</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" style="flex:1 1 160px"><lucide-icon name="rotate-cw"></lucide-icon>Resend email</button>
+          <a class="btn btn-ghost" style="flex:1 1 160px" href="#">Change email</a>
+        </div>
+      </section>
+
+      <section class="pane" data-when="verify-success" data-display="flex" aria-labelledby="vsH">
+        <span class="icon-hero ok"><lucide-icon name="badge-check" size="24"></lucide-icon></span>
+        <div>
+          <h1 id="vsH">Email verified</h1>
+          <p class="sub">Thanks, <strong style="color:var(--text)">am•••@example.com</strong> is confirmed. Reporting and location sharing are now available.</p>
+        </div>
+        <a class="btn btn-primary btn-block" href="#" style="--h:44px"><lucide-icon name="layout-dashboard"></lucide-icon>Go to Overview</a>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="_kit/kit.js"></script>
+</body>
+</html>

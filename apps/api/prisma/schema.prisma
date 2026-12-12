@@ -1,0 +1,469 @@
+// TraceGH data model (IMPLEMENTATION.md §3).
+// - All IDs are UUIDs; all timestamps are timestamptz stored in UTC.
+// - Constraints Prisma cannot express (coordinate ranges, non-negative accuracy, expiry
+//   after creation, append-only consent) live in the SQL migration as CHECKs / triggers.
+// - Cascades are used only where deletion is intended. Records that must survive account
+//   deletion (audit, moderation, consent evidence) are pseudonymised via SET NULL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TrackingSessionStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum ConsentAction {
+  GRANT
+  REVOKE
+}
+
+enum FraudReportStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ReviewDecision {
+  APPROVE
+  REJECT
+}
+
+enum DisputeStatus {
+  OPEN
+  UPHELD
+  DISMISSED
+}
+
+enum LostDeviceStatus {
+  OPEN
+  RESOLVED
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+// ---------------------------------------------------------------- Identity & auth
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  /// Normalised (trimmed, lower-cased) email.
+  email        String     @unique
+  /// Argon2id hash; null for accounts that only use OAuth.
+  passwordHash String?
+  displayName  String
+  role         Role       @default(USER)
+  status       UserStatus @default(ACTIVE)
+  verifiedAt   DateTime?  @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+
+  oauthIdentities     OAuthIdentity[]
+  refreshSessions     RefreshSession[]
+  devices             RegisteredDevice[]
+  ownedSessions       TrackingSession[]
+  sessionViews        SessionViewer[]
+  consentRecords      ConsentRecord[]
+  fraudReports        FraudReport[]
+  reportReviews       ReportReview[]
+  reportDisputes      ReportDispute[]
+  lostDeviceReports   LostDeviceReport[]
+  lookupHistory       LookupHistory[]
+  auditLogs           AuditLog[]
+  simulationScenarios SimulationScenario[]
+  notifications       Notification[]
+
+  @@map("users")
+}
+
+model OAuthIdentity {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  provider  String
+  /// Provider's stable subject identifier (e.g. Google `sub`), never the email.
+  subject   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@index([userId])
+  @@map("oauth_identities")
+}
+
+model RefreshSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  /// HMAC-SHA256 of the opaque refresh token; the token itself is never stored.
+  tokenHash String    @unique
+  /// All rotations of one sign-in share a family; reuse of a rotated token revokes it.
+  familyId  String    @db.Uuid
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_sessions")
+}
+
+// ---------------------------------------------------------------- Number intelligence
+
+model NetworkProvider {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  code      String   @unique
+  sourceUrl String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  prefixes NumberPrefix[]
+
+  @@map("network_providers")
+}
+
+model NumberPrefix {
+  id             String    @id @default(uuid()) @db.Uuid
+  prefix         String
+  providerId     String    @db.Uuid
+  effectiveFrom  DateTime  @db.Timestamptz(3)
+  effectiveTo    DateTime? @db.Timestamptz(3)
+  sourceUrl      String
+  datasetVersion String
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  provider NetworkProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@unique([prefix, effectiveFrom])
+  @@index([providerId])
+  @@index([effectiveFrom, effectiveTo])
+  @@map("number_prefixes")
+}
+
+model LookupHistory {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  /// Masked only; raw numbers are never stored.
+  maskedNumber     String
+  originalProvider String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("lookup_history")
+}
+
+// ---------------------------------------------------------------- Devices & consent-based sharing
+
+model RegisteredDevice {
+  id                       String    @id @default(uuid()) @db.Uuid
+  ownerId                  String    @db.Uuid
+  label                    String
+  /// Hash of the device credential issued at enrollment. No hardware fingerprint is stored.
+  enrollmentCredentialHash String?   @unique
+  lastSeenAt               DateTime? @db.Timestamptz(3)
+  revokedAt                DateTime? @db.Timestamptz(3)
+  createdAt                DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime  @updatedAt @db.Timestamptz(3)
+
+  owner             User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  trackingSessions  TrackingSession[]
+  locationPoints    LocationPoint[]
+  lostDeviceReports LostDeviceReport[]
+
+  @@index([ownerId])
+  @@map("registered_devices")
+}
+
+model TrackingSession {
+  id             String                @id @default(uuid()) @db.Uuid
+  ownerId        String                @db.Uuid
+  deviceId       String                @db.Uuid
+  status         TrackingSessionStatus @default(PENDING)
+  expiresAt      DateTime              @db.Timestamptz(3)
+  historyEnabled Boolean               @default(false)
+  createdAt      DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime              @updatedAt @db.Timestamptz(3)
+
+  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  device         RegisteredDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  viewers        SessionViewer[]
+  consentRecords ConsentRecord[]
+  locationPoints LocationPoint[]
+
+  @@index([ownerId])
+  @@index([deviceId])
+  @@index([status, expiresAt])
+  @@map("tracking_sessions")
+}
+
+model SessionViewer {
+  id         String    @id @default(uuid()) @db.Uuid
+  sessionId  String    @db.Uuid
+  viewerId   String    @db.Uuid
+  acceptedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+
+  session TrackingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  viewer  User            @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, viewerId])
+  @@index([viewerId])
+  @@map("session_viewers")
+}
+
+/// Append-only consent evidence (enforced by trigger; only actor pseudonymisation is allowed).
+model ConsentRecord {
+  id            String        @id @default(uuid()) @db.Uuid
+  sessionId     String        @db.Uuid
+  actorId       String?       @db.Uuid
+  action        ConsentAction
+  policyVersion String
+  scope         String
+  recordedAt    DateTime      @default(now()) @db.Timestamptz(3)
+
+  session TrackingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  actor   User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, recordedAt])
+  @@index([actorId])
+  @@map("consent_records")
+}
+
+model LocationPoint {
+  id            String   @id @default(uuid()) @db.Uuid
+  sessionId     String   @db.Uuid
+  deviceId      String   @db.Uuid
+  latitude      Float
+  longitude     Float
+  accuracyM     Float
+  capturedAt    DateTime @db.Timestamptz(3)
+  receivedAt    DateTime @default(now()) @db.Timestamptz(3)
+  clientEventId String
+
+  session TrackingSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  device  RegisteredDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, clientEventId])
+  @@index([sessionId, capturedAt])
+  @@index([deviceId])
+  @@index([receivedAt])
+  @@map("location_points")
+}
+
+model LostDeviceReport {
+  id        String           @id @default(uuid()) @db.Uuid
+  ownerId   String           @db.Uuid
+  deviceId  String           @db.Uuid
+  status    LostDeviceStatus @default(OPEN)
+  notes     String?
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @db.Timestamptz(3)
+
+  owner  User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  device RegisteredDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([deviceId])
+  @@map("lost_device_reports")
+}
+
+// ---------------------------------------------------------------- Fraud intelligence
+
+model FraudReport {
+  id           String            @id @default(uuid()) @db.Uuid
+  /// Null after the reporter deletes their account (pseudonymised).
+  reporterId   String?           @db.Uuid
+  /// Server-side HMAC of the E.164 number (NUMBER_HMAC_KEY); raw numbers are not stored.
+  numberKey    String
+  maskedNumber String
+  category     String
+  description  String
+  status       FraudReportStatus @default(PENDING)
+  incidentAt   DateTime?         @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+
+  reporter User?           @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  evidence FraudEvidence[]
+  reviews  ReportReview[]
+  disputes ReportDispute[]
+
+  @@index([reporterId])
+  @@index([numberKey, status])
+  @@index([status, createdAt])
+  @@map("fraud_reports")
+}
+
+/// Disabled until safe private storage exists (IMPLEMENTATION.md §5 Security).
+model FraudEvidence {
+  id                String   @id @default(uuid()) @db.Uuid
+  reportId          String   @db.Uuid
+  privateStorageKey String
+  mimeType          String
+  size              Int
+  digest            String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  report FraudReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("fraud_evidence")
+}
+
+model ReportReview {
+  id          String         @id @default(uuid()) @db.Uuid
+  reportId    String         @db.Uuid
+  moderatorId String?        @db.Uuid
+  decision    ReviewDecision
+  reason      String
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  report    FraudReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  moderator User?       @relation(fields: [moderatorId], references: [id], onDelete: SetNull)
+
+  @@index([reportId])
+  @@index([moderatorId])
+  @@map("report_reviews")
+}
+
+model ReportDispute {
+  id          String        @id @default(uuid()) @db.Uuid
+  reportId    String        @db.Uuid
+  requesterId String?       @db.Uuid
+  reason      String
+  status      DisputeStatus @default(OPEN)
+  resolvedAt  DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  report    FraudReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  requester User?       @relation(fields: [requesterId], references: [id], onDelete: SetNull)
+
+  @@index([reportId])
+  @@index([requesterId])
+  @@index([status, createdAt])
+  @@map("report_disputes")
+}
+
+// ---------------------------------------------------------------- Audit & notifications
+
+/// No coordinates or tokens. actorId is set to NULL when the actor's account is deleted.
+model AuditLog {
+  id           String       @id @default(uuid()) @db.Uuid
+  actorId      String?      @db.Uuid
+  action       String
+  resourceType String
+  resourceId   String?
+  outcome      AuditOutcome
+  requestId    String
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  type        String
+  /// Must never contain coordinates or raw numbers.
+  safePayload Json
+  readAt      DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// ---------------------------------------------------------------- Synthetic telecom lab (isolated)
+// No relations to real devices, sessions or location points.
+
+model SimulationScenario {
+  id            String   @id @default(uuid()) @db.Uuid
+  ownerId       String   @db.Uuid
+  name          String
+  seed          Int
+  configuration Json
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  owner   User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  devices SimulatedDevice[]
+  towers  SimulatedTower[]
+
+  @@index([ownerId])
+  @@map("simulation_scenarios")
+}
+
+model SimulatedDevice {
+  id                   String   @id @default(uuid()) @db.Uuid
+  scenarioId           String   @db.Uuid
+  syntheticLabel       String
+  syntheticCoordinates Json
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(3)
+
+  scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId])
+  @@map("simulated_devices")
+}
+
+model SimulatedTower {
+  id                   String   @id @default(uuid()) @db.Uuid
+  scenarioId           String   @db.Uuid
+  syntheticLabel       String
+  syntheticCoordinates Json
+  coverageRadius       Float
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(3)
+
+  scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId])
+  @@map("simulated_towers")
+}

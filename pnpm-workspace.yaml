@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependency lifecycle scripts are denied unless explicitly reviewed.
+# @scarf/scarf: install telemetry (via swagger-ui-dist), not needed.
+# @swc/core: native binary is delivered via optional platform packages; postinstall not needed.
+# prisma / @prisma/engines: download the schema engine required for migrations (approved ORM).
+allowBuilds:
+  '@scarf/scarf': false
+  '@swc/core': false
+  '@prisma/engines': true
+  prisma: true

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 10 Viewer invitation (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .vi { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+  .pane { display: flex; flex-direction: column; gap: 16px; }
+  .pane h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .who { display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 16px; background: color-mix(in oklab, var(--accent) 22%, var(--inset)); color: var(--accent-fg); border: 1px solid var(--border); flex: none; }
+  .who h2 { font-size: 18px; line-height: 24px; }
+  .terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .terms div { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+  .terms dt { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .terms dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .terms dd .s { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .plain { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 6px; }
+  .plain ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 14px; align-items: center; }
+  .actions .note { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .center-pane { display: grid; gap: 10px; justify-items: start; }
+  .icon-hero { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; }
+  .icon-hero.ok { background: color-mix(in oklab, var(--primary) 22%, transparent); color: var(--primary-fg); }
+  .icon-hero.info { background: color-mix(in oklab, var(--accent) 18%, transparent); color: var(--accent-fg); }
+  .icon-hero.warn { background: color-mix(in oklab, var(--warning) 16%, transparent); color: var(--warning); }
+  .icon-hero.mut { background: var(--inset); color: var(--muted); border: 1px solid var(--border); }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .countdown { font-variant-numeric: tabular-nums; }
+  @media (max-width: 1023px) { .vi { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .terms { grid-template-columns: 1fr; }
+    .actions .btn { flex: 1; }
+    .actions .note { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body data-nav="live-tracking" data-states="pending,loading,accepted,declined,expired,already-accepted,cancelled">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Location sharing invitation</h1>
+      <p>Someone wants to share their location with you. Nothing is shared until you accept.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="vi">
+    <section class="card pane" aria-label="Invitation">
+
+      <!-- Loading -->
+      <div class="pane" data-when="loading" data-display="flex" aria-busy="true">
+        <div class="who"><span class="skel" style="width:48px;height:48px;border-radius:50%"></span><div style="display:grid;gap:6px;flex:1"><span class="skel" style="height:16px;width:50%"></span><span class="skel" style="height:12px;width:35%"></span></div></div>
+        <div class="terms"><span class="skel" style="height:56px"></span><span class="skel" style="height:56px"></span><span class="skel" style="height:56px"></span><span class="skel" style="height:56px"></span></div>
+        <span class="skel" style="height:96px"></span>
+        <span class="sr-only">Loading invitation</span>
+      </div>
+
+      <!-- Pending: the decision -->
+      <div class="pane" data-when="pending" data-display="flex">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+          <span class="badge warn"><lucide-icon name="hourglass" size="12"></lucide-icon>Waiting for your answer</span>
+          <span class="small muted">Invitation expires in <strong class="countdown" style="color:var(--text)">12:47</strong> · at 14:09</span>
+        </div>
+        <div class="who">
+          <span class="avatar" aria-hidden="true">KB</span>
+          <div>
+            <h2>Kofi Boateng wants to share his location with you</h2>
+            <div class="small muted">TraceGH account ko•••@example.com · sent 13:54</div>
+          </div>
+        </div>
+        <dl class="terms">
+          <div><dt><lucide-icon name="smartphone" size="14"></lucide-icon>Device</dt><dd>Tecno Spark 10<span class="s">Kofi's own enrolled device</span></dd></div>
+          <div><dt><lucide-icon name="timer" size="14"></lucide-icon>How long</dt><dd>1 hour<span class="s">Until 14:54 (Africa/Accra), or sooner if either of you stops</span></dd></div>
+          <div><dt><lucide-icon name="map-pin" size="14"></lucide-icon>What you'll see</dt><dd>Live position and trail<span class="s">With the accuracy of each point</span></dd></div>
+          <div><dt><lucide-icon name="history" size="14"></lucide-icon>History</dt><dd>Yes, kept 7 days<span class="s">Kofi can delete it at any time</span></dd></div>
+        </dl>
+        <div class="plain">
+          <strong>If you accept</strong>
+          <ul>
+            <li>You'll see where Kofi's Tecno Spark 10 is, in Live Tracking, until 14:54.</li>
+            <li>His location only updates while TraceGH is open on his phone.</li>
+            <li><strong>Your own location is not shared.</strong> Accepting doesn't give Kofi anything.</li>
+            <li>You can stop viewing at any time, and Kofi can stop sharing at any time.</li>
+          </ul>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" data-go="accepted"><lucide-icon name="check"></lucide-icon>Accept</button>
+          <button class="btn" data-go="declined"><lucide-icon name="x"></lucide-icon>Decline</button>
+          <span class="note"><lucide-icon name="info" size="14"></lucide-icon>Don't know this person? Decline. Kofi only sees "Declined".</span>
+        </div>
+      </div>
+
+      <!-- Accepted -->
+      <div class="center-pane" data-when="accepted" data-display="grid">
+        <span class="icon-hero ok"><lucide-icon name="circle-check" size="24"></lucide-icon></span>
+        <span class="badge ok"><lucide-icon name="radio" size="12"></lucide-icon>Accepted 13:56</span>
+        <h2>You can now see Kofi's location</h2>
+        <p class="muted" style="margin:0">Until 14:54 (Africa/Accra), or until either of you stops. Your own location is not shared.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-primary" href="08-live-tracking.html"><lucide-icon name="map"></lucide-icon>Open Live Tracking</a><button class="btn" data-go="pending"><lucide-icon name="eye-off"></lucide-icon>Stop viewing</button></div>
+      </div>
+
+      <!-- Declined -->
+      <div class="center-pane" data-when="declined" data-display="grid">
+        <span class="icon-hero mut"><lucide-icon name="circle-x" size="24"></lucide-icon></span>
+        <h2>Invitation declined</h2>
+        <p class="muted" style="margin:0">Nothing was shared. Kofi sees "Declined" and no reason. If he sends a new invitation, you'll get a notification.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="17-notifications.html"><lucide-icon name="bell"></lucide-icon>Back to notifications</a></div>
+      </div>
+
+      <!-- Expired -->
+      <div class="center-pane" data-when="expired" data-display="grid">
+        <span class="icon-hero warn"><lucide-icon name="clock-alert" size="24"></lucide-icon></span>
+        <span class="badge warn"><lucide-icon name="clock" size="12"></lucide-icon>Expired 14:09</span>
+        <h2>This invitation has expired</h2>
+        <p class="muted" style="margin:0">Invitations last 15 minutes. Nothing was shared. If you still want to see Kofi's location, ask him to send a new one.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="17-notifications.html"><lucide-icon name="bell"></lucide-icon>Back to notifications</a></div>
+      </div>
+
+      <!-- Already accepted -->
+      <div class="center-pane" data-when="already-accepted" data-display="grid">
+        <span class="icon-hero info"><lucide-icon name="copy-check" size="24"></lucide-icon></span>
+        <h2>You already accepted this invitation</h2>
+        <p class="muted" style="margin:0">You accepted it at 13:56, in another tab or on another device. The share is active until 14:54.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-primary" href="08-live-tracking.html"><lucide-icon name="map"></lucide-icon>Open Live Tracking</a></div>
+      </div>
+
+      <!-- Cancelled -->
+      <div class="center-pane" data-when="cancelled" data-display="grid">
+        <span class="icon-hero mut"><lucide-icon name="ban" size="24"></lucide-icon></span>
+        <h2>Kofi cancelled this invitation</h2>
+        <p class="muted" style="margin:0">Nothing was shared, and there's nothing you need to do.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="17-notifications.html"><lucide-icon name="bell"></lucide-icon>Back to notifications</a></div>
+      </div>
+    </section>
+
+    <aside class="rail" style="display:flex;flex-direction:column;gap:12px">
+      <section class="card" aria-labelledby="rulesH" style="display:grid;gap:10px">
+        <h2 class="panel" id="rulesH">Being a viewer</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="user-check"></lucide-icon><span><strong>Their choice</strong>Kofi chose to share with you. You can't request someone's location.</span></li>
+          <li><lucide-icon name="timer"></lucide-icon><span><strong>It always ends</strong>At the time Kofi chose. Then the location disappears from your screen.</span></li>
+          <li><lucide-icon name="shield"></lucide-icon><span><strong>Keep it to yourself</strong>Please don't screenshot or pass on someone's location without their permission.</span></li>
+          <li><lucide-icon name="eye-off"></lucide-icon><span><strong>One-way</strong>Accepting never shares your location.</span></li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="whereH" style="display:grid;gap:8px">
+        <h2 class="panel" id="whereH">Where invitations appear</h2>
+        <p class="small muted" style="margin:0">In your TraceGH notifications only. TraceGH never sends invitation links by SMS or email in this demo, so a link from elsewhere claiming to be from TraceGH isn't ours.</p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

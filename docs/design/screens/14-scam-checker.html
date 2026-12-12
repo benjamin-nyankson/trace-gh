@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 14 Scam checker (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .sc { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .phone { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); overflow: hidden; }
+  .phone:focus-within { border-color: var(--accent-fg); }
+  .phone.bad { border-color: var(--danger); }
+  .phone .cc { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-right: 1px solid var(--border); color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .phone input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; padding: 0 12px; height: 44px; letter-spacing: 0.04em; outline: none; }
+  .form-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .form-row .field { flex: 1 1 260px; }
+  .form-row .btn { --h: 46px; }
+  .err-msg { display: flex; gap: 6px; align-items: center; color: var(--danger); font-size: 12px; }
+  .res-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  .num { font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+  .sig { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; font-weight: 600; font-size: 13px; border: 1px solid var(--border); background: var(--inset); }
+  .sig.none { color: var(--muted); }
+  .sig.warn { color: var(--warning); border-color: color-mix(in oklab, var(--warning) 50%, transparent); background: color-mix(in oklab, var(--warning) 12%, transparent); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .facts div { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .facts dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .facts dd { margin: 4px 0 0; font-weight: 600; font-size: 14px; }
+  .facts dd small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .cats li { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--inset); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--warning); border-radius: 4px; }
+  .cats .pct { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .caveats { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .caveats li { display: flex; gap: 8px; font-size: 12px; color: var(--muted); }
+  .caveats li lucide-icon { flex: none; padding-top: 1px; color: var(--accent-fg); }
+  .act { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .lvl { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .lvl li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; font-size: 12px; color: var(--muted); }
+  .lvl li .badge { white-space: nowrap; }
+  .recent { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .recent li { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 13px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); flex-wrap: wrap; }
+  .recent .n { font-variant-numeric: tabular-nums; }
+  .empty { text-align: center; padding: 24px 12px; display: grid; gap: 8px; justify-items: center; color: var(--muted); }
+  .empty strong { color: var(--text); }
+  .count { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  @media (max-width: 1023px) { .sc { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .facts { grid-template-columns: 1fr; }
+    .cats li { grid-template-columns: minmax(0, 1fr) auto; }
+    .cats li .bar { grid-column: 1 / -1; grid-row: 2; }
+    .form-row .btn, .act .btn { flex: 1; }
+    .num { font-size: 22px; }
+  }
+</style>
+</head>
+<body data-nav="fraud" data-states="multiple,idle,no-reports,limited,invalid,rate-limited,loading">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Scam checker</h1>
+      <p>See whether other TraceGH users have reported a number, after a moderator reviewed the report. Reports are allegations, not proof.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="sc">
+    <div class="col">
+      <section class="card" aria-labelledby="chkH" style="display:grid;gap:10px">
+        <div class="card-h"><div><h2 class="panel" id="chkH">Check a number</h2><p>Ghana numbers only. Checks are not saved unless you turn on lookup history.</p></div></div>
+        <form class="form-row" onsubmit="return false">
+          <div class="field">
+            <label for="pn">Phone number</label>
+            <div class="phone" data-when="multiple idle no-reports limited rate-limited loading" data-display="flex"><span class="cc">+233</span><input id="pn" inputmode="tel" autocomplete="off" placeholder="055 012 3456" data-val-multiple="055 012 3456" data-val-limited="024 410 0287" data-val-no-reports="027 000 1111" data-val-rate-limited="020 300 4455" data-val-loading="055 012 3456"></div>
+            <div class="phone bad" data-when="invalid" data-display="flex"><span class="cc">+233</span><input inputmode="tel" value="055 012 34" aria-invalid="true" aria-describedby="pnErr"></div>
+            <div class="err-msg" id="pnErr" data-when="invalid" data-display="flex" role="alert"><lucide-icon name="circle-alert" size="14"></lucide-icon>Enter a 10-digit Ghana number, like 055 012 3456.</div>
+          </div>
+          <button class="btn btn-primary" data-when="multiple idle no-reports limited invalid" data-display="flex"><lucide-icon name="shield-check"></lucide-icon>Check</button>
+          <button class="btn" disabled data-when="loading" data-display="flex"><lucide-icon name="loader-circle"></lucide-icon>Checking…</button>
+          <button class="btn" disabled data-when="rate-limited" data-display="flex"><lucide-icon name="clock"></lucide-icon>Wait 0:42</button>
+        </form>
+      </section>
+
+      <!-- Rate limited -->
+      <section class="card" data-when="rate-limited" data-display="grid" style="gap:10px" role="status">
+        <div class="banner warn" style="margin:0"><lucide-icon name="gauge"></lucide-icon><span><strong>You've reached the check limit for now.</strong> You can check 10 numbers a minute and 100 a day, shared with Phone Lookup. Try again in 42 seconds.</span></div>
+        <p class="small muted" style="margin:0">Limits stop anyone from checking numbers in bulk. Today: 64 of 100 used.</p>
+      </section>
+
+      <!-- Loading -->
+      <section class="card" data-when="loading" data-display="grid" style="gap:10px" aria-busy="true">
+        <div class="skel" style="height:32px;width:55%"></div>
+        <div class="skel" style="height:64px"></div>
+        <div class="skel" style="height:120px"></div>
+      </section>
+
+      <!-- Idle -->
+      <section class="card" data-when="idle invalid" data-display="grid" style="gap:10px">
+        <div class="empty">
+          <lucide-icon name="shield-question" size="28"></lucide-icon>
+          <strong>Enter a number to check it</strong>
+          <span class="small">You'll see whether moderators approved any reports about it, and which kinds of scam they describe. You won't see who reported it or what they wrote.</span>
+        </div>
+      </section>
+
+      <!-- Result -->
+      <section class="card" data-when="multiple no-reports limited" data-display="grid" style="gap:14px" aria-labelledby="resH">
+        <div class="res-head">
+          <div>
+            <div class="small muted" id="resH">Result for</div>
+            <div class="num" data-when="multiple">055 012 3456</div>
+            <div class="num" data-when="limited">024 410 0287</div>
+            <div class="num" data-when="no-reports">027 000 1111</div>
+          </div>
+          <span class="sig warn" data-when="multiple" data-display="flex"><lucide-icon name="flag" size="16"></lucide-icon>Multiple moderated reports</span>
+          <span class="sig warn" data-when="limited" data-display="flex"><lucide-icon name="flag-triangle-right" size="16"></lucide-icon>Limited reports</span>
+          <span class="sig none" data-when="no-reports" data-display="flex"><lucide-icon name="circle-dashed" size="16"></lucide-icon>No moderated reports</span>
+        </div>
+
+        <dl class="facts">
+          <div><dt>Approved reports</dt>
+            <dd data-when="multiple">3 or more<small>Exact count not shown</small></dd>
+            <dd data-when="limited">1 or 2<small>Exact count not shown</small></dd>
+            <dd data-when="no-reports">None<small>Pending reports aren't counted</small></dd>
+          </div>
+          <div><dt>Most recent approved</dt>
+            <dd data-when="multiple">November 2026<small>Month only</small></dd>
+            <dd data-when="limited">August 2026<small>Month only</small></dd>
+            <dd data-when="no-reports">—<small>Nothing approved</small></dd>
+          </div>
+          <div><dt>Disputes</dt>
+            <dd data-when="multiple">None open<small>The number's user can dispute</small></dd>
+            <dd data-when="limited">1 under review<small>Result may change</small></dd>
+            <dd data-when="no-reports">—<small>Nothing to dispute</small></dd>
+          </div>
+        </dl>
+
+        <div data-when="multiple" data-display="grid" style="gap:8px">
+          <h3 class="panel" style="font-size:13px;margin:0">What the approved reports describe</h3>
+          <ul class="cats" aria-label="Report categories, share of approved reports">
+            <li><span>Mobile money scam</span><span class="bar"><i style="width:60%"></i></span><span class="pct">Most</span></li>
+            <li><span>Impersonation</span><span class="bar"><i style="width:28%"></i></span><span class="pct">Some</span></li>
+            <li><span>Fake prize or lottery</span><span class="bar"><i style="width:12%"></i></span><span class="pct">Few</span></li>
+          </ul>
+          <p class="small muted" style="margin:0">Shown as most, some or few, never exact numbers, so no single report can be picked out.</p>
+        </div>
+
+        <div data-when="limited" data-display="grid" style="gap:8px">
+          <h3 class="panel" style="font-size:13px;margin:0">What the approved reports describe</h3>
+          <div class="chips"><span class="badge">Phishing SMS or link</span></div>
+          <p class="small muted" style="margin:0">With only one or two reports, we show the category without proportions.</p>
+        </div>
+
+        <div class="banner info" data-when="no-reports" data-display="flex" style="margin:0"><lucide-icon name="info"></lucide-icon><span><strong>No reports doesn't mean safe.</strong> New scam numbers appear all the time, and most scams are never reported. Stay careful with anyone asking for money, codes or your PIN.</span></div>
+
+        <div class="banner warn" data-when="limited" data-display="flex" style="margin:0"><lucide-icon name="scale"></lucide-icon><span><strong>A dispute is under review.</strong> Someone who says they use this number asked moderators to look again. The result may change.</span></div>
+
+        <ul class="caveats">
+          <li><lucide-icon name="scale"></lucide-icon><span>Reports are allegations from users, checked by a moderator for policy and obvious errors. They are not proof that the person using this number did anything wrong.</span></li>
+          <li><lucide-icon name="repeat"></lucide-icon><span>Numbers get recycled and ported. Reports may be about a previous user of this number.</span></li>
+          <li><lucide-icon name="eye-off"></lucide-icon><span>TraceGH never shows who reported a number, what they wrote, or who uses the number now.</span></li>
+        </ul>
+
+        <div class="act">
+          <a class="btn btn-primary" href="#"><lucide-icon name="flag"></lucide-icon>Report this number</a>
+          <a class="btn" href="#" data-when="multiple limited" data-display="flex"><lucide-icon name="message-square-warning"></lucide-icon>This is my number: dispute</a>
+          <a class="btn btn-ghost" href="#"><lucide-icon name="search"></lucide-icon>Look up allocation</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="lvlH" style="display:grid;gap:10px">
+        <h2 class="panel" id="lvlH">What the labels mean</h2>
+        <ul class="lvl">
+          <li><span class="badge"><lucide-icon name="circle-dashed" size="12"></lucide-icon>No moderated reports</span><span>No approved reports. Pending or rejected reports are never counted.</span></li>
+          <li><span class="badge warn"><lucide-icon name="flag-triangle-right" size="12"></lucide-icon>Limited reports</span><span>1 or 2 approved reports.</span></li>
+          <li><span class="badge warn"><lucide-icon name="flag" size="12"></lucide-icon>Multiple moderated reports</span><span>3 or more approved reports.</span></li>
+        </ul>
+        <p class="small muted" style="margin:0">Labels never say "scammer" or "dangerous". Reports older than 12 months stop counting.</p>
+      </section>
+
+      <section class="card" aria-labelledby="tipH" style="display:grid;gap:10px">
+        <h2 class="panel" id="tipH">Before you pay or share anything</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="key-round"></lucide-icon><span><strong>Never share your PIN or codes</strong>No real company or network asks for your mobile money PIN or a one-time code by phone or SMS.</span></li>
+          <li><lucide-icon name="phone-outgoing"></lucide-icon><span><strong>Call back on an official number</strong>If someone says they're from your bank or network, hang up and call the number printed on your card or their official website.</span></li>
+          <li><lucide-icon name="hourglass"></lucide-icon><span><strong>Pressure is a warning sign</strong>"Act now", "you've won" and "your account will be blocked" are common scam lines.</span></li>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="recH" style="display:grid;gap:10px" data-when="multiple no-reports limited idle invalid rate-limited" data-display="grid">
+        <div class="card-h"><div><h2 class="panel" id="recH">Your recent checks</h2><p>Lookup history is on. Kept 7 days, masked.</p></div><button class="btn btn-ghost" style="--h:30px;font-size:12px">Clear</button></div>
+        <ul class="recent">
+          <li><span class="n">+233 55 *** **56</span><span class="badge warn"><lucide-icon name="flag" size="12"></lucide-icon>Multiple</span></li>
+          <li><span class="n">+233 24 *** **87</span><span class="badge warn"><lucide-icon name="flag-triangle-right" size="12"></lucide-icon>Limited</span></li>
+          <li><span class="n">+233 27 *** **11</span><span class="badge">No reports</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script>
+  (function () {
+    var pn = document.getElementById('pn');
+    function sync() { var s = document.body.dataset.state; pn.value = pn.getAttribute('data-val-' + s) || ''; }
+    document.addEventListener('tg:state', sync); sync();
+  })();
+</script>
+</body>
+</html>

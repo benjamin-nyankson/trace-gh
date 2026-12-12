@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 19 Telecom Lab (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  body { --sim: #a78bfa; --sim-fill: #7c3aed; --lab-bg: #2b3036; --lab-grid: #3a4048; --lab-grid2: #464d56; --lab-text: #c9ced6; }
+  body[data-theme='light'] { --sim: #6d28d9; --sim-fill: #6d28d9; --lab-bg: #e4e6ea; --lab-grid: #d2d5db; --lab-grid2: #bfc3ca; --lab-text: #3f4650; }
+  .sim-banner { position: sticky; top: 0; z-index: 20; display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; color: #fff; font-size: 13px;
+    background: repeating-linear-gradient(135deg, var(--sim-fill) 0 14px, color-mix(in oklab, var(--sim-fill) 82%, #000) 14px 28px); }
+  .sim-banner strong { letter-spacing: .06em; }
+  .sim-banner span { opacity: .92; }
+  .lab { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; margin-top: 12px; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card { display: grid; gap: 10px; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .stage { position: relative; border-radius: 8px; overflow: hidden; border: 2px dashed color-mix(in oklab, var(--sim) 60%, var(--border)); background: var(--lab-bg); min-height: 460px; }
+  .stage svg { display: block; width: 100%; height: 100%; min-height: 460px; }
+  .wm { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-weight: 800; font-size: 72px; letter-spacing: .2em; color: var(--lab-text); opacity: .07; transform: rotate(-18deg); }
+  .tag { position: absolute; top: 10px; left: 10px; display: inline-flex; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .05em; background: var(--sim-fill); color: #fff; }
+  .scale { position: absolute; bottom: 10px; left: 10px; font-size: 11px; color: var(--lab-text); background: color-mix(in oklab, var(--lab-bg) 85%, transparent); padding: 3px 6px; border-radius: 4px; }
+  .leg { position: absolute; bottom: 10px; right: 10px; display: grid; gap: 4px; font-size: 11px; color: var(--lab-text); background: color-mix(in oklab, var(--lab-bg) 88%, transparent); border: 1px solid var(--lab-grid2); padding: 8px 10px; border-radius: 6px; }
+  .leg span { display: flex; gap: 6px; align-items: center; }
+  .leg i { width: 12px; height: 12px; display: inline-block; flex: none; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .controls .sep { width: 1px; height: 24px; background: var(--border); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--inset); }
+  .seg button { all: unset; cursor: pointer; padding: 0 10px; height: 32px; display: inline-flex; align-items: center; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--sim); }
+  .tick { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; gap: 8px; align-items: center; margin-left: auto; }
+  .prog { width: 120px; height: 6px; border-radius: 3px; background: var(--inset); border: 1px solid var(--border); overflow: hidden; }
+  .prog b { display: block; height: 100%; background: var(--sim); }
+  .run-pill { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); }
+  .run-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sim); }
+  .scn { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .scn button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+  .scn button[aria-current="true"] { border-color: var(--sim); box-shadow: inset 3px 0 0 var(--sim); }
+  .scn button:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
+  .scn strong { font-size: 13px; }
+  .scn span { font-size: 12px; color: var(--muted); }
+  .kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+  .syn { color: var(--sim); font-size: 11px; font-weight: 600; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--sim); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  .tpl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tpl label { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); cursor: pointer; font-size: 12px; color: var(--muted); }
+  .tpl label strong { color: var(--text); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .tpl input { accent-color: var(--sim-fill); }
+  .tpl label:has(input:checked) { border-color: var(--sim); box-shadow: inset 0 0 0 1px var(--sim); }
+  .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+  .err { color: var(--danger); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  @media (max-width: 1023px) { .lab { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .stage, .stage svg { min-height: 340px; }
+    .wm { font-size: 44px; }
+    .tick { margin-left: 0; width: 100%; }
+    .prog { flex: 1; }
+    .tpl, .grid2 { grid-template-columns: 1fr; }
+    .leg { position: static; grid-template-columns: 1fr 1fr; border: 0; border-top: 1px solid var(--lab-grid2); border-radius: 0; }
+    .stage { display: flex; flex-direction: column; }
+    .stage svg { flex: 1; }
+    .scale { position: static; border-radius: 0; padding: 6px 10px; border-top: 1px solid var(--lab-grid2); }
+    .sim-banner span { display: none; }
+  }
+</style>
+</head>
+<body data-nav="telecom-lab" data-states="paused,running,empty,label-rejected,reset-confirm,loading">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Telecom Lab</h1>
+      <p>A sandbox that shows, with made-up towers and devices, why network positioning is approximate.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="sim-banner" role="note" aria-label="Synthetic simulation">
+    <lucide-icon name="flask-conical"></lucide-icon>
+    <strong>SYNTHETIC SIMULATION</strong>
+    <span>Fictional towers and devices on a made-up grid. No real network data, places or phone numbers.</span>
+  </div>
+
+  <div class="lab">
+    <div class="col">
+      <div data-when="loading" data-display="grid" style="gap:12px"><div class="skel" style="height:480px"></div><div class="skel" style="height:48px"></div></div>
+
+      <!-- Simulation -->
+      <section class="card" aria-labelledby="smH" data-when="paused running reset-confirm" data-display="grid">
+        <div class="card-h">
+          <div><h2 class="panel" id="smH">Dense urban grid</h2><p>Seed 1042 · 5 towers · 4 devices · 120 ticks</p></div>
+          <span class="run-pill" data-when="running" data-display="flex"><span class="dot"></span>Running · 1×</span>
+          <span class="run-pill" data-when="paused reset-confirm" data-display="flex"><lucide-icon name="pause" size="12"></lucide-icon>Paused</span>
+        </div>
+        <div class="stage">
+          <svg id="labMap" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Synthetic grid with 5 fictional towers and 4 fictional devices"></svg>
+          <div class="wm" aria-hidden="true">SIMULATION</div>
+          <span class="tag"><lucide-icon name="flask-conical" size="12"></lucide-icon>SYNTHETIC</span>
+          <span class="scale">Grid square = 1 unit · not to any real scale</span>
+          <div class="leg" aria-label="Legend">
+            <span><i style="clip-path:polygon(50% 0,100% 100%,0 100%);background:var(--sim)"></i>Fictional tower</span>
+            <span><i style="border:1.5px dashed var(--sim);border-radius:50%"></i>Coverage (illustrative)</span>
+            <span><i style="background:var(--accent-fg);border-radius:50%"></i>Fictional device</span>
+            <span><i style="border:1.5px solid var(--accent-fg);border-radius:50%;opacity:.7"></i>Uncertainty (illustrative)</span>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn btn-primary" data-when="paused reset-confirm" data-display="flex" data-go="running"><lucide-icon name="play" size="14"></lucide-icon>Play</button>
+          <button class="btn btn-primary" data-when="running" data-display="flex" data-go="paused"><lucide-icon name="pause" size="14"></lucide-icon>Pause</button>
+          <button class="btn" aria-label="Step one tick"><lucide-icon name="step-forward" size="14"></lucide-icon>Step</button>
+          <div class="seg" role="group" aria-label="Speed"><button aria-pressed="false">0.5×</button><button aria-pressed="true">1×</button><button aria-pressed="false">2×</button><button aria-pressed="false">4×</button></div>
+          <span class="sep" aria-hidden="true"></span>
+          <button class="btn btn-ghost" data-go="reset-confirm"><lucide-icon name="rotate-ccw" size="14"></lucide-icon>Reset</button>
+          <span class="tick"><span data-when="paused reset-confirm">Tick 42 / 120</span><span data-when="running">Tick 57 / 120</span><span class="prog"><b data-when="paused reset-confirm" data-display="flex" style="width:35%"></b><b data-when="running" data-display="flex" style="width:47.5%"></b></span></span>
+        </div>
+      </section>
+
+      <!-- Empty / create -->
+      <section class="card" aria-labelledby="nsH" data-when="empty label-rejected" data-display="grid">
+        <div class="card-h"><div><h2 class="panel" id="nsH">Create a scenario</h2><p>You don't have any scenarios yet. Pick a template; everything in it is generated from the seed.</p></div></div>
+        <div class="tpl" role="radiogroup" aria-label="Template">
+          <label><strong><input type="radio" name="tpl" checked>Dense urban</strong>5 towers close together, 4 devices. Small uncertainty.</label>
+          <label><strong><input type="radio" name="tpl">Highway corridor</strong>4 towers in a line, 3 moving devices.</label>
+          <label><strong><input type="radio" name="tpl">Rural sparse</strong>2 towers far apart, 2 devices. Large uncertainty.</label>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label class="label" for="sn">Scenario name</label>
+            <input class="input" id="sn" value="Market test" data-when="empty">
+            <input class="input" id="sn2" value="0244 123 456 test" aria-invalid="true" aria-describedby="snE" data-when="label-rejected">
+            <span class="hint" data-when="empty">Letters, numbers and spaces, up to 40 characters.</span>
+            <span class="err" id="snE" data-when="label-rejected" data-display="flex"><lucide-icon name="circle-alert" size="14"></lucide-icon>Names can't contain phone numbers. The lab never uses real numbers.</span>
+          </div>
+          <div class="field"><label class="label" for="sd">Seed</label><input class="input" id="sd" value="1042" inputmode="numeric"><span class="hint">Same seed, same run.</span></div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-primary" data-go="paused"><lucide-icon name="plus" size="14"></lucide-icon>Create scenario</button></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="scH" data-when="paused running reset-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="scH">My scenarios</h2><button class="btn" style="--h:30px;font-size:12px" data-go="empty"><lucide-icon name="plus" size="14"></lucide-icon>New</button></div>
+        <ul class="scn">
+          <li><button aria-current="true"><strong>Dense urban grid</strong><span>Seed 1042 · 5 towers · 4 devices</span></button></li>
+          <li><button><strong>Highway corridor</strong><span>Seed 77 · 4 towers · 3 devices</span></button></li>
+          <li><button><strong>Rural sparse</strong><span>Seed 9 · 2 towers · 2 devices</span></button></li>
+        </ul>
+        <p class="small muted" style="margin:0">Up to 10 scenarios, each with at most 20 towers and 20 devices.</p>
+      </section>
+
+      <section class="card" aria-labelledby="sdH" data-when="paused running reset-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="sdH">Device SIM-B</h2><span class="syn">SYNTHETIC</span></div>
+        <dl class="kv">
+          <dt>Serving tower</dt><dd>T-02</dd>
+          <dt>Towers in range</dt><dd>T-02, T-03</dd>
+          <dt>Estimated area</dt><dd>±2.4 units</dd>
+          <dt>True position (lab only)</dt><dd>Shown as hollow dot</dd>
+        </dl>
+        <p class="small muted" style="margin:0">The ellipse shows how far the estimate can be from the true position with this tower layout. Fewer towers in range means a bigger ellipse.</p>
+      </section>
+
+      <section class="card" aria-labelledby="wlH">
+        <h2 class="panel" id="wlH">What this lab is</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="flask-conical"></lucide-icon><span><strong>Made up, start to finish</strong>Towers, devices and movement come from the seed. No real tower lists or network data.</span></li>
+          <li><lucide-icon name="phone-off"></lucide-icon><span><strong>No phone numbers</strong>The lab doesn't accept numbers and can't locate a real phone.</span></li>
+          <li><lucide-icon name="unplug"></lucide-icon><span><strong>Kept apart</strong>Nothing here connects to your devices, shares or reports, and nothing is sent to a network.</span></li>
+          <li><lucide-icon name="rotate-ccw"></lucide-icon><span><strong>Repeatable</strong>Reset goes back to tick 0 and plays exactly the same run.</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="dlg-scrim" data-when="reset-confirm" data-display="grid">
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rcH">
+      <h2 id="rcH"><lucide-icon name="rotate-ccw" style="color:var(--sim)"></lucide-icon>Reset to tick 0?</h2>
+      <p class="small muted" style="margin:0">"Dense urban grid" goes back to the start. With seed 1042 it plays exactly the same run again. Your scenario settings are kept.</p>
+      <div class="b"><button class="btn btn-ghost" data-go="paused">Cancel</button><button class="btn btn-primary" data-go="paused">Reset</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script>
+(function () {
+  const svg = document.getElementById('labMap');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  const towers = [['T-01', 220, 150, 170], ['T-02', 470, 260, 190], ['T-03', 700, 170, 160], ['T-04', 330, 430, 150], ['T-05', 800, 420, 170]];
+  // device: label, true path points (by tick 42 and 57), ellipse rx, ry, rot
+  const devices = [
+    ['SIM-A', [[260, 210], [300, 230]], 46, 30, -20],
+    ['SIM-B', [[540, 300], [585, 330]], 70, 42, 25],
+    ['SIM-C', [[720, 260], [705, 300]], 52, 36, 70],
+    ['SIM-D', [[400, 470], [450, 455]], 84, 50, 10],
+  ];
+  function draw() {
+    svg.textContent = '';
+    for (let x = -1000; x <= 2000; x += 50) el('line', { x1: x, y1: -1000, x2: x, y2: 1560, stroke: x % 250 ? 'var(--lab-grid)' : 'var(--lab-grid2)', 'stroke-width': 1 });
+    for (let y = -1000; y <= 1560; y += 50) el('line', { x1: -1000, y1: y, x2: 2000, y2: y, stroke: y % 250 ? 'var(--lab-grid)' : 'var(--lab-grid2)', 'stroke-width': 1 });
+    towers.forEach(([n, x, y, r]) => {
+      el('circle', { cx: x, cy: y, r, fill: 'var(--sim)', 'fill-opacity': .06, stroke: 'var(--sim)', 'stroke-dasharray': '6 5', 'stroke-width': 1.5 });
+      el('path', { d: `M${x} ${y - 13} L${x + 11} ${y + 8} L${x - 11} ${y + 8} Z`, fill: 'var(--sim)' });
+      const t = el('text', { x: x + 15, y: y + 4, 'font-size': 13, 'font-weight': 600, fill: 'var(--lab-text)' }); t.textContent = n;
+    });
+    const i = document.body.dataset.state === 'running' ? 1 : 0;
+    devices.forEach(([n, p, rx, ry, rot]) => {
+      const [tx, ty] = p[i]; const ex = tx + rx * .25, ey = ty - ry * .2;
+      if (i) el('polyline', { points: `${p[0][0]},${p[0][1]} ${tx},${ty}`, fill: 'none', stroke: 'var(--accent-fg)', 'stroke-opacity': .5, 'stroke-width': 2, 'stroke-dasharray': '3 4' });
+      el('ellipse', { cx: ex, cy: ey, rx, ry, transform: `rotate(${rot} ${ex} ${ey})`, fill: 'var(--accent-fg)', 'fill-opacity': .1, stroke: 'var(--accent-fg)', 'stroke-opacity': .7, 'stroke-width': 1.5 });
+      el('circle', { cx: tx, cy: ty, r: 5, fill: 'none', stroke: 'var(--lab-text)', 'stroke-width': 1.5 });
+      el('circle', { cx: ex, cy: ey, r: 6, fill: 'var(--accent-fg)', stroke: 'var(--lab-bg)', 'stroke-width': 2 });
+      const t = el('text', { x: ex + 10, y: ey - 9, 'font-size': 12, 'font-weight': 600, fill: 'var(--lab-text)' }); t.textContent = n;
+    });
+  }
+  draw();
+  document.addEventListener('tg:state', draw);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 01 Landing (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .top { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+  .top .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
+  .top nav { display: flex; gap: 4px; margin-left: 16px; }
+  .top nav a { color: var(--muted); padding: 8px 10px; border-radius: 6px; font-weight: 500; }
+  .top nav a:hover { color: var(--text); background: color-mix(in oklab, var(--text) 7%, transparent); text-decoration: none; }
+  .top .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  .intro { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; padding: 40px 0 28px; align-items: start; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--primary-fg); margin-bottom: 12px; }
+  .intro h1 { margin: 0 0 12px; font-size: 32px; line-height: 40px; letter-spacing: -0.02em; font-weight: 700; max-width: 18ch; text-wrap: balance; }
+  .intro .lede { margin: 0 0 20px; font-size: 15px; line-height: 24px; color: var(--muted); max-width: 56ch; text-wrap: pretty; }
+  .cta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .cta .btn { --h: 44px; padding: 0 20px; font-size: 14px; }
+  .poc { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--muted); max-width: 60ch; }
+
+  .scope { display: grid; gap: 12px; }
+  .scope h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .scope ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .scope li { display: flex; gap: 10px; align-items: flex-start; }
+  .scope li lucide-icon { padding-top: 1px; }
+  .does lucide-icon { color: var(--primary-fg); }
+  .doesnt lucide-icon { color: var(--danger); }
+
+  .section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 12px; flex-wrap: wrap; }
+  .section-h h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .caps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .cap { display: flex; flex-direction: column; gap: 12px; }
+  .cap-h { display: flex; align-items: center; gap: 10px; }
+  .cap-ic { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in oklab, var(--primary) 22%, transparent); color: var(--primary-fg); flex: none; }
+  .cap h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .cap p { margin: 0; color: var(--muted); text-wrap: pretty; }
+  .preview { padding: 10px 12px; display: grid; gap: 8px; font-size: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .row > span:first-child { color: var(--muted); }
+  .cap .more { margin-top: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+
+  .share-mini { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: color-mix(in oklab, var(--primary) 22%, var(--surface)); border: 1px solid color-mix(in oklab, var(--primary-fg) 50%, transparent); border-radius: 6px; padding: 6px 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary-fg); flex: none; }
+  .share-mini .stop { margin-left: auto; height: 26px; padding: 0 8px; border-radius: 5px; background: var(--danger-fill); color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+
+  .privacy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 24px 0 8px; }
+  .pv { display: flex; gap: 10px; align-items: flex-start; padding: 12px; }
+  .pv lucide-icon { color: var(--accent-fg); padding-top: 2px; }
+  .pv strong { display: block; font-weight: 600; margin-bottom: 2px; }
+  .pv span { color: var(--muted); font-size: 12px; }
+
+  footer { border-top: 1px solid var(--border); margin-top: 28px; padding: 16px 0 72px; font-size: 12px; color: var(--muted); }
+  footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  footer nav { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  @media (max-width: 1023px) {
+    .intro { grid-template-columns: 1fr; padding-top: 28px; }
+    .caps { grid-template-columns: 1fr 1fr; }
+    .caps .cap:last-child { grid-column: 1 / -1; }
+    .privacy { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 767px) {
+    .wrap { padding: 0 16px; }
+    .top nav, .top .hide-sm, .top .brand-tag, .top .brand br { display: none; }
+    .intro h1 { font-size: 26px; line-height: 32px; }
+    .intro .lede { font-size: 14px; line-height: 22px; }
+    .cta .btn { flex: 1 1 100%; }
+    .caps, .privacy { grid-template-columns: 1fr; }
+    .caps .cap:last-child { grid-column: auto; }
+  }
+</style>
+</head>
+<body data-states="default">
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#" aria-label="TraceGH home">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span><span class="brand-name">TraceGH</span><br><span class="brand-tag">Lookup · Safety · Consent</span></span>
+    </a>
+    <nav aria-label="Page sections">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#limits">What it can't do</a>
+    </nav>
+    <div class="actions">
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+      <a class="btn btn-ghost hide-sm" href="02-login.html">Sign in</a>
+      <a class="btn btn-primary" href="03-register.html">Create account</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="intro" aria-labelledby="introH">
+    <div>
+      <div class="eyebrow"><lucide-icon name="shield-check" size="14"></lucide-icon>Phone safety for Ghana</div>
+      <h1 id="introH">Check a number, report scams, share your location only by choice.</h1>
+      <p class="lede">TraceGH tells you which operator a Ghana number range was originally assigned to, shows moderated community reports, and lets you share your own location with one person you name, for a time you choose.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="03-register.html"><lucide-icon name="user-plus"></lucide-icon>Create free account</a>
+        <a class="btn" href="02-login.html"><lucide-icon name="log-in"></lucide-icon>Sign in</a>
+      </div>
+      <p class="poc"><lucide-icon name="flask-conical" size="14"></lucide-icon><span>Proof of concept. Figures shown in the app are demo data unless they come from your own account.</span></p>
+    </div>
+
+    <div class="scope" id="limits">
+      <div class="card does">
+        <h2><lucide-icon name="circle-check" size="16"></lucide-icon>What TraceGH does</h2>
+        <ul>
+          <li><lucide-icon name="check"></lucide-icon><span>Checks the format of a Ghana number and shows the operator its range was <strong>originally assigned</strong> to, from a dated NCA source</span></li>
+          <li><lucide-icon name="check"></lucide-icon><span>Shows how many <strong>moderated</strong> community reports a number has</span></li>
+          <li><lucide-icon name="check"></lucide-icon><span>Shares <strong>your own device's</strong> location with one named person, with your consent, until you stop or time runs out</span></li>
+        </ul>
+      </div>
+      <div class="card doesnt">
+        <h2><lucide-icon name="circle-x" size="16"></lucide-icon>What it never does</h2>
+        <ul>
+          <li><lucide-icon name="x"></lucide-icon><span>Find where a phone number or its owner is</span></li>
+          <li><lucide-icon name="x"></lucide-icon><span>Reveal who owns a number, or its current carrier</span></li>
+          <li><lucide-icon name="x"></lucide-icon><span>Track anyone without their knowledge</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="featH">
+    <div class="section-h">
+      <h2 id="featH">Three tools, one account</h2>
+      <span class="muted small">Every feature needs you to be signed in.</span>
+    </div>
+    <div class="caps">
+      <article class="card cap">
+        <div class="cap-h"><span class="cap-ic"><lucide-icon name="search" size="18"></lucide-icon></span><h3>Number lookup</h3></div>
+        <p>Validate a Ghana number and see which operator the range was assigned to in the NCA numbering plan. Numbers can be ported, so it is never shown as the current carrier.</p>
+        <div class="inset preview" aria-label="Example lookup result">
+          <div class="row"><span>Number</span><strong>024 000 0000</strong></div>
+          <div class="row"><span>Original allocation</span><span>MTN Ghana · 024</span></div>
+          <div class="row"><span>Current carrier</span><span class="muted">Not available</span></div>
+        </div>
+        <a class="more" href="03-register.html">Try a lookup<lucide-icon name="arrow-right" size="14"></lucide-icon></a>
+      </article>
+
+      <article class="card cap">
+        <div class="cap-h"><span class="cap-ic"><lucide-icon name="radio" size="18"></lucide-icon></span><h3>Consent sharing</h3></div>
+        <p>Share your own device's location with one person you name, for 15 minutes to 8 hours. They must accept, and you can stop at any moment.</p>
+        <div class="share-mini" aria-label="Example sharing bar">
+          <span class="dot" aria-hidden="true"></span>
+          <span><strong>Sharing with Ama</strong> · 52 min left</span>
+          <span class="stop"><lucide-icon name="square" size="12"></lucide-icon>Stop</span>
+        </div>
+        <div class="inset preview" aria-label="Sharing rules">
+          <div class="row"><span>Who sees it</span><span>One named viewer</span></div>
+          <div class="row"><span>How long</span><span>15 min, 1 h, 4 h or 8 h</span></div>
+          <div class="row"><span>History</span><span>Only if you opt in</span></div>
+        </div>
+        <a class="more" href="03-register.html">Set up sharing<lucide-icon name="arrow-right" size="14"></lucide-icon></a>
+      </article>
+
+      <article class="card cap">
+        <div class="cap-h"><span class="cap-ic"><lucide-icon name="flag" size="18"></lucide-icon></span><h3>Safety reports</h3></div>
+        <p>Report a suspected scam number. Reports are reviewed by moderators before they count, and they are allegations, not proof.</p>
+        <div class="inset preview" aria-label="Example report signals">
+          <div class="row"><span>Signal</span><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>No reports</span></div>
+          <div class="row"><span>Signal</span><span class="badge warn"><lucide-icon name="info" size="12"></lucide-icon>Limited reports</span></div>
+          <div class="row"><span>Signal</span><span class="badge warn"><lucide-icon name="triangle-alert" size="12"></lucide-icon>Multiple moderated reports</span></div>
+        </div>
+        <a class="more" href="03-register.html">Check or report a number<lucide-icon name="arrow-right" size="14"></lucide-icon></a>
+      </article>
+    </div>
+  </section>
+
+  <section id="privacy" aria-labelledby="privH">
+    <div class="section-h" style="margin-top:28px"><h2 id="privH">How your data is handled</h2></div>
+    <div class="privacy" style="margin-top:0">
+      <div class="card pv"><lucide-icon name="history"></lucide-icon><div><strong>History is off by default</strong><span>Saved lookups are masked and deleted after 7 days.</span></div></div>
+      <div class="card pv"><lucide-icon name="map-pin-off"></lucide-icon><div><strong>No location from numbers</strong><span>Digits never reveal a place, and we never guess one.</span></div></div>
+      <div class="card pv"><lucide-icon name="eye-off"></lucide-icon><div><strong>Admins can't see you</strong><span>Moderators see redacted reports, never your location.</span></div></div>
+      <div class="card pv"><lucide-icon name="download"></lucide-icon><div><strong>Your data, your call</strong><span>Export everything or delete your account in Settings.</span></div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Allocation data: NCA Numbering Plan for Ghana (Nov 2021). Operator names as published and may have changed.</span>
+    <nav aria-label="Legal"><a href="#">Privacy notice</a><a href="#">Terms</a><a href="#">Source and licences</a></nav>
+  </div>
+</footer>
+
+<script src="_kit/kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Local development infrastructure for TraceGH. Local use only; not a production deployment.
+# Usage (from repo root): cp infrastructure/docker/.env.example infrastructure/docker/.env && pnpm db:up
+name: tracegh
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in infrastructure/docker/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infrastructure/docker/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-tracegh}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # Bound to loopback only so the database is not exposed on the local network.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - tracegh-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  tracegh-postgres:

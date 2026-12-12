@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 18 Settings (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .st { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card { display: grid; gap: 12px; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .row:first-of-type { border-top: 0; padding-top: 0; }
+  .row .t { min-width: 0; display: grid; gap: 2px; }
+  .row .t strong { font-size: 13px; font-weight: 600; }
+  .row .t span { font-size: 12px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--inset); }
+  .seg button { all: unset; cursor: pointer; padding: 0 14px; height: 34px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent-fg); }
+  .seg button:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: -2px; }
+  .sw { position: relative; flex: none; width: 40px; height: 22px; border-radius: 11px; border: 1px solid var(--border); background: var(--inset); cursor: pointer; padding: 0; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+  .sw[aria-checked="true"] { background: var(--primary); border-color: var(--primary); }
+  .sw[aria-checked="true"]::after { transform: translateX(18px); background: #fff; }
+  .sw[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+  .sw:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .sw::after { transition: none; } }
+  .sess { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .sess li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+  .sess .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+  .sess .t { min-width: 0; display: grid; gap: 2px; }
+  .sess .t strong { font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sess .t span { font-size: 12px; color: var(--muted); }
+  body[data-state] .badge[data-when].on-flex { display: inline-flex !important; }
+  .danger-zone { border-color: color-mix(in oklab, var(--danger) 45%, var(--border)); }
+  .danger-zone h2 lucide-icon { color: var(--danger); }
+  .toc { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .toc a { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 13px; }
+  .toc a:hover { background: var(--inset); }
+  .toc lucide-icon { color: var(--muted); }
+  .keep { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12px; }
+  .keep dt { color: var(--muted); }
+  .keep dd { margin: 0; font-weight: 500; text-align: right; }
+  .phrase { font-family: ui-monospace, Consolas, monospace; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--inset); border: 1px solid var(--border); }
+  .dlg { width: min(480px, 100%); }
+  .dlg ul { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+  @media (max-width: 1023px) { .st { grid-template-columns: 1fr; } .toc-card { display: none; } }
+  @media (max-width: 767px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .seg { width: 100%; } .seg button { flex: 1; justify-content: center; padding: 0 6px; }
+    .sess li { grid-template-columns: 32px minmax(0, 1fr); }
+    .sess .ic { width: 32px; height: 32px; }
+    .sess li > .btn, .sess li > .badge { grid-column: 2; justify-self: start; }
+    .row.stack { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body data-nav="settings" data-states="overview,saved,export-reauth,export-ready,session-revoked,delete-confirm,loading">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Settings</h1>
+      <p>Your profile, appearance, privacy, sign-ins and data.</p>
+    </div>
+    <div class="tools"><button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button></div>
+  </header>
+
+  <div class="st">
+    <div class="col">
+      <div data-when="loading" data-display="grid" style="gap:12px"><div class="skel" style="height:180px"></div><div class="skel" style="height:120px"></div><div class="skel" style="height:200px"></div></div>
+
+      <div class="banner ok" role="status" data-when="saved" data-display="flex"><lucide-icon name="circle-check"></lucide-icon><span>Profile saved. Your new display name shows to viewers from your next share.</span></div>
+      <div class="banner ok" role="status" data-when="session-revoked" data-display="flex"><lucide-icon name="circle-check"></lucide-icon><span>Firefox on Android was signed out. It needs your password or Google to sign in again.</span></div>
+
+      <!-- Profile -->
+      <section class="card" id="profile" aria-labelledby="pfH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="pfH">Profile</h2><p>Your display name is shown to people you share your location with.</p></div>
+        <div class="grid2">
+          <div class="field"><label class="label" for="dn">Display name</label><input class="input" id="dn" value="Abena Mensah" maxlength="80"><span class="hint">Up to 80 characters.</span></div>
+          <div class="field"><label class="label" for="em">Email</label><input class="input" id="em" value="abena.m@example.com" readonly aria-describedby="emH"><span class="hint" id="emH" style="display:flex;gap:6px;align-items:center"><span class="badge ok"><lucide-icon name="badge-check" size="12"></lucide-icon>Verified</span>Email can't be changed in this version.</span></div>
+        </div>
+        <div class="row">
+          <div class="t"><strong>Password</strong><span>Changing it signs out your other sessions and ends shares started from them.</span></div>
+          <button class="btn">Change password</button>
+        </div>
+        <div class="row">
+          <div class="t"><strong>Google</strong><span>Not linked. You can sign in with Google if it uses the same email.</span></div>
+          <span class="badge">Not linked</span>
+        </div>
+        <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" data-go="saved">Save profile</button></div>
+      </section>
+
+      <!-- Appearance -->
+      <section class="card" id="appearance" aria-labelledby="apH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="apH">Appearance</h2><p>Saved on this browser.</p></div>
+        <div class="row stack">
+          <div class="t"><strong>Theme</strong><span>System follows your device's setting.</span></div>
+          <div class="seg" role="group" aria-label="Theme"><button aria-pressed="false"><lucide-icon name="moon" size="14"></lucide-icon>Dark</button><button aria-pressed="false"><lucide-icon name="sun" size="14"></lucide-icon>Light</button><button aria-pressed="true"><lucide-icon name="monitor" size="14"></lucide-icon>System</button></div>
+        </div>
+      </section>
+
+      <!-- Privacy -->
+      <section class="card" id="privacy" aria-labelledby="prH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="prH">Privacy</h2><p>Everything here starts off. You choose what's kept.</p></div>
+        <div class="row">
+          <div class="t"><strong>Keep location history by default</strong><span>New shares start as "Live only" unless you turn this on. Trails are deleted after 7 days.</span></div>
+          <button class="sw" role="switch" aria-checked="false" aria-label="Keep location history by default"></button>
+        </div>
+        <div class="row">
+          <div class="t"><strong>Save my lookup history</strong><span>Saved numbers are masked and deleted after 7 days.</span></div>
+          <button class="sw" role="switch" aria-checked="true" aria-label="Save my lookup history"></button>
+        </div>
+        <div class="row">
+          <div class="t"><strong>Lookup history</strong><span>4 masked numbers saved.</span></div>
+          <button class="btn">Clear history</button>
+        </div>
+      </section>
+
+      <!-- Notifications -->
+      <section class="card" id="notifications" aria-labelledby="noH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="noH">Notifications</h2><p>In-app only. TraceGH never sends notifications by SMS, and they never contain a location.</p></div>
+        <div class="row">
+          <div class="t"><strong>Report and dispute reviews</strong><span>When a moderator reviews something you sent.</span></div>
+          <button class="sw" role="switch" aria-checked="true" aria-label="Report and dispute reviews"></button>
+        </div>
+        <div class="row">
+          <div class="t"><strong>Shares starting and ending</strong><span>Including invitations and declined invitations.</span></div>
+          <button class="sw" role="switch" aria-checked="true" aria-label="Shares starting and ending"></button>
+        </div>
+        <div class="row">
+          <div class="t"><strong>New sign-ins</strong><span>Always on, so you can spot sign-ins that weren't you.</span></div>
+          <button class="sw" role="switch" aria-checked="true" aria-disabled="true" aria-label="New sign-ins, always on"></button>
+        </div>
+      </section>
+
+      <!-- Sessions -->
+      <section class="card" id="sessions" aria-labelledby="ssH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">
+          <div><h2 class="panel" id="ssH">Signed-in sessions</h2><p>Browser and system only. We don't show or guess locations from sign-ins.</p></div>
+          <button class="btn" style="--h:32px;font-size:12px">Sign out all other sessions</button>
+        </div>
+        <ul class="sess">
+          <li>
+            <span class="ic"><lucide-icon name="monitor"></lucide-icon></span>
+            <div class="t"><strong>Chrome on Windows <span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>This browser</span></strong><span>Signed in 12 Dec, 12:48 · stays signed in until 19 Dec</span></div>
+            <span class="small muted">Current</span>
+          </li>
+          <li data-when="overview saved export-reauth export-ready delete-confirm" data-display="grid">
+            <span class="ic"><lucide-icon name="smartphone"></lucide-icon></span>
+            <div class="t"><strong>Firefox on Android</strong><span>Signed in 10 Dec, 08:15 · until 17 Dec</span></div>
+            <button class="btn" data-go="session-revoked">Sign out</button>
+          </li>
+          <li>
+            <span class="ic"><lucide-icon name="monitor"></lucide-icon></span>
+            <div class="t"><strong>Edge on Windows</strong><span>Signed in 7 Dec, 19:02 · until 14 Dec</span></div>
+            <button class="btn">Sign out</button>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Your data -->
+      <section class="card" id="data" aria-labelledby="dtH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="dtH">Your data</h2><p>Download a copy of everything TraceGH holds about you.</p></div>
+        <div class="row stack" data-when="overview saved export-reauth session-revoked delete-confirm" data-display="flex">
+          <div class="t"><strong>Export my data</strong><span>A JSON file with your profile, devices, shares, your own location trails, lookups, reports, incidents and notifications. You'll confirm your password first.</span></div>
+          <button class="btn" data-go="export-reauth"><lucide-icon name="download" size="14"></lucide-icon>Export</button>
+        </div>
+        <div data-when="export-ready" data-display="grid" style="gap:10px">
+          <div class="banner ok" role="status"><lucide-icon name="circle-check"></lucide-icon><span><strong>Your export is ready.</strong> tracegh-export-2026-12-12.json · 48 KB</span></div>
+          <div class="banner warn"><lucide-icon name="triangle-alert"></lucide-icon><span>It includes the coordinates of your own trails. Keep the file somewhere private and don't share it.</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary"><lucide-icon name="download" size="14"></lucide-icon>Download file</button><button class="btn btn-ghost" data-go="overview">Done</button></div>
+        </div>
+      </section>
+
+      <!-- Delete -->
+      <section class="card danger-zone" id="delete" aria-labelledby="dlH" data-when="overview saved export-reauth export-ready session-revoked delete-confirm" data-display="grid">
+        <div class="card-h"><h2 class="panel" id="dlH" style="display:flex;gap:8px;align-items:center"><lucide-icon name="trash-2"></lucide-icon>Delete account</h2></div>
+        <div class="row stack">
+          <div class="t"><strong>Permanently delete your account</strong><span>Your devices, shares, trails, lookups and incidents are deleted straight away, and every active share ends.</span></div>
+          <button class="btn btn-danger" data-go="delete-confirm">Delete account…</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <nav class="card toc-card" aria-label="Settings sections">
+        <ul class="toc">
+          <li><a href="#profile"><lucide-icon name="user" size="14"></lucide-icon>Profile</a></li>
+          <li><a href="#appearance"><lucide-icon name="palette" size="14"></lucide-icon>Appearance</a></li>
+          <li><a href="#privacy"><lucide-icon name="shield" size="14"></lucide-icon>Privacy</a></li>
+          <li><a href="#notifications"><lucide-icon name="bell" size="14"></lucide-icon>Notifications</a></li>
+          <li><a href="#sessions"><lucide-icon name="monitor-smartphone" size="14"></lucide-icon>Signed-in sessions</a></li>
+          <li><a href="#data"><lucide-icon name="download" size="14"></lucide-icon>Your data</a></li>
+          <li><a href="#delete"><lucide-icon name="trash-2" size="14"></lucide-icon>Delete account</a></li>
+        </ul>
+      </nav>
+      <section class="card" aria-labelledby="kpH">
+        <h2 class="panel" id="kpH">How long things are kept</h2>
+        <dl class="keep">
+          <dt>Location trails</dt><dd>7 days, if you chose to keep them</dd>
+          <dt>Lookup history</dt><dd>7 days, if turned on</dd>
+          <dt>Notifications</dt><dd>30 days</dd>
+          <dt>Sign-in sessions</dt><dd>7 days without use</dd>
+          <dt>Not-approved report text</dt><dd>30 days</dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+
+  <!-- Export reauth dialog -->
+  <div class="dlg-scrim" data-when="export-reauth" data-display="grid">
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="erH">
+      <h2 id="erH"><lucide-icon name="lock" style="color:var(--accent-fg)"></lucide-icon>Confirm it's you</h2>
+      <p class="small muted" style="margin:0">Your export contains private data, including your own trails. Enter your password to continue.</p>
+      <div class="field"><label class="label" for="erp">Password</label><input class="input" id="erp" type="password" value="••••••••••••••"></div>
+      <p class="small muted" style="margin:0">Signed in with Google? Sign in with Google again first; it counts for 10 minutes.</p>
+      <div class="b"><button class="btn btn-ghost" data-go="overview">Cancel</button><button class="btn btn-primary" data-go="export-ready">Confirm and export</button></div>
+    </div>
+  </div>
+
+  <!-- Delete confirm dialog -->
+  <div class="dlg-scrim" data-when="delete-confirm" data-display="grid">
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dcH">
+      <h2 id="dcH"><lucide-icon name="trash-2"></lucide-icon>Delete your account?</h2>
+      <p class="small" style="margin:0">This can't be undone. Export your data first if you want a copy.</p>
+      <ul>
+        <li>Deleted now: profile, devices, shares, trails, lookup history, incidents and notifications.</li>
+        <li>Every active share ends and viewers' views are cleared.</li>
+        <li>Kept without your name: approved reports, moderation decisions, consent records and audit entries, as the privacy notice explains.</li>
+      </ul>
+      <div class="field"><label class="label" for="dcp">Password</label><input class="input" id="dcp" type="password" value="••••••••••••••"></div>
+      <div class="field"><label class="label" for="dcc">Type <span class="phrase">DELETE MY ACCOUNT</span> to confirm</label><input class="input" id="dcc" value="DELETE MY ACC" aria-describedby="dccH"><span class="hint" id="dccH">Must match exactly, in capitals.</span></div>
+      <div class="b"><button class="btn btn-ghost" data-go="overview">Cancel</button><button class="btn btn-danger" disabled aria-disabled="true" style="opacity:.55">Delete account</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

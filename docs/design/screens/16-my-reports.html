@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 16 My reports (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .mr { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
+  .col { display: grid; gap: 12px; min-width: 0; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .tbl td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .tbl tr.sel td { background: color-mix(in oklab, var(--primary) 10%, transparent); }
+  .tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary-fg); }
+  .tbl .n { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .tbl .ref { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tbl tbody tr { cursor: pointer; }
+  .tbl tbody tr:hover td { background: color-mix(in oklab, var(--text) 4%, transparent); }
+  .badge.neutral { color: var(--muted); }
+  body[data-state] .badge[data-when].on-flex { display: inline-flex !important; }
+  .kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .quote { padding: 10px 12px; border-left: 3px solid var(--border-strong); background: var(--inset); border-radius: 0 8px 8px 0; font-size: 13px; }
+  .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .timeline li { display: grid; grid-template-columns: 14px 96px minmax(0, 1fr); gap: 8px; font-size: 12px; align-items: start; }
+  .timeline li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); margin-top: 4px; }
+  .timeline li.ok::before { background: var(--primary-fg); }
+  .timeline li.warn::before { background: var(--warning); }
+  .timeline time { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .act { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-danger-outline { background: transparent; border-color: var(--danger); color: var(--danger); }
+  .disp { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .disp li { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+  .disp .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .empty { text-align: center; padding: 28px 12px; display: grid; gap: 8px; justify-items: center; color: var(--muted); }
+  .empty strong { color: var(--text); }
+  .cards-m { display: none; }
+  .rules-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rules-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .rules-list li lucide-icon { color: var(--primary-fg); padding-top: 1px; flex: none; }
+  .rules-list li strong { color: var(--text); display: block; font-size: 13px; font-weight: 600; }
+  textarea.input { min-height: 96px; padding: 10px 12px; height: auto; line-height: 1.5; resize: vertical; }
+  @media (max-width: 1023px) { .mr { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) {
+    .tbl thead { display: none; }
+    .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+    .tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .tbl td { border: 0; padding: 0 10px; }
+    .tbl td.c-cat { grid-column: 1; }
+    .tbl td.c-st { grid-column: 2; grid-row: 1; text-align: right; }
+    .tbl td.c-date { grid-column: 2; grid-row: 2; text-align: right; color: var(--muted); font-size: 12px; }
+    .tbl tr.sel td:first-child { box-shadow: none; }
+    .tbl tr.sel { background: color-mix(in oklab, var(--primary) 10%, transparent); box-shadow: inset 3px 0 0 var(--primary-fg); }
+    .tbl tr.sel td { background: transparent; }
+    body[data-state] table.tbl[data-when].on { display: block !important; }
+    body[data-state] .tbl tr[data-when].on { display: grid !important; }
+    .kv { grid-template-columns: 1fr; gap: 2px; }
+    .kv dd { margin-bottom: 6px; }
+    .act .btn { flex: 1; }
+  }
+</style>
+</head>
+<body data-nav="reports" data-states="list,correction,withdraw-confirm,withdrawn,rejected,empty,loading">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">My reports</h1>
+      <p>Reports you've sent and disputes you've raised. Only you and moderators can see them.</p>
+    </div>
+    <div class="tools">
+      <a class="btn btn-primary" href="15-submit-report.html"><lucide-icon name="flag"></lucide-icon>Report a number</a>
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+    </div>
+  </header>
+
+  <div class="banner ok" data-when="withdrawn" data-display="flex" style="margin-bottom:12px" role="status"><lucide-icon name="circle-check"></lucide-icon><span><strong>Report RPT-7K2Q-49 was withdrawn.</strong> It won't be reviewed or counted. Its text was deleted; only the reference and dates are kept.</span></div>
+
+  <div class="mr">
+    <div class="col">
+      <section class="card" aria-labelledby="rH" style="display:grid;gap:10px">
+        <div class="card-h"><div><h2 class="panel" id="rH">Reports</h2><p>Select a report to see its details.</p></div></div>
+
+        <div data-when="loading" data-display="grid" style="gap:8px"><div class="skel" style="height:40px"></div><div class="skel" style="height:40px"></div><div class="skel" style="height:40px"></div></div>
+
+        <div class="empty" data-when="empty" data-display="grid">
+          <lucide-icon name="flag" size="28"></lucide-icon>
+          <strong>You haven't reported any numbers</strong>
+          <span class="small">If someone tried to scam you, a report helps warn others once a moderator reviews it.</span>
+          <a class="btn btn-primary" href="15-submit-report.html" style="margin-top:4px"><lucide-icon name="flag"></lucide-icon>Report a number</a>
+        </div>
+
+        <table class="tbl" data-when="list correction withdraw-confirm withdrawn rejected">
+          <thead><tr><th>Number</th><th>Category</th><th>Status</th><th>Sent</th></tr></thead>
+          <tbody>
+            <tr class="sel" data-when="list correction withdraw-confirm"><td><span class="n">055 012 3456</span><div class="ref">RPT-7K2Q-49</div></td><td class="c-cat">Mobile money scam</td><td class="c-st"><span class="badge info"><lucide-icon name="hourglass" size="12"></lucide-icon>Pending</span></td><td class="c-date">12 Dec</td></tr>
+            <tr data-when="withdrawn rejected"><td><span class="n">055 012 3456</span><div class="ref">RPT-7K2Q-49</div></td><td class="c-cat">Mobile money scam</td><td class="c-st">
+              <span class="badge neutral" data-when="withdrawn" data-display="flex"><lucide-icon name="undo-2" size="12"></lucide-icon>Withdrawn</span>
+              <span class="badge info" data-when="rejected" data-display="flex"><lucide-icon name="hourglass" size="12"></lucide-icon>Pending</span></td><td class="c-date">12 Dec</td></tr>
+            <tr><td><span class="n">024 410 0287</span><div class="ref">RPT-3MX8-12</div></td><td class="c-cat">Phishing SMS or link</td><td class="c-st"><span class="badge ok"><lucide-icon name="circle-check" size="12"></lucide-icon>Approved</span></td><td class="c-date">8 Aug</td></tr>
+            <tr data-when="list correction withdraw-confirm withdrawn"><td><span class="n">020 118 7730</span><div class="ref">RPT-9QD2-07</div></td><td class="c-cat">Fake prize or lottery</td><td class="c-st"><span class="badge neutral"><lucide-icon name="circle-x" size="12"></lucide-icon>Not approved</span></td><td class="c-date">2 Jul</td></tr>
+            <tr class="sel" data-when="rejected"><td><span class="n">020 118 7730</span><div class="ref">RPT-9QD2-07</div></td><td class="c-cat">Fake prize or lottery</td><td class="c-st"><span class="badge neutral"><lucide-icon name="circle-x" size="12"></lucide-icon>Not approved</span></td><td class="c-date">2 Jul</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" aria-labelledby="dH" style="display:grid;gap:10px" data-when="list correction withdraw-confirm withdrawn rejected empty" data-display="grid">
+        <div class="card-h"><div><h2 class="panel" id="dH">Disputes I raised</h2><p>When you say reports about your own number are wrong.</p></div></div>
+        <ul class="disp" data-when="list correction withdraw-confirm withdrawn rejected" data-display="grid">
+          <li>
+            <div class="top"><span class="tbl"><span class="n">027 555 0198</span> <span class="small muted">· DSP-4H7P-03</span></span><span class="badge warn"><lucide-icon name="scale" size="12"></lucide-icon>Under review</span></div>
+            <div class="small muted">Sent 9 Dec. "I got this number in October. The reports are about the previous user."</div>
+            <div class="small muted">While it's under review, people checking the number see "Dispute under review". Moderators usually reply within 7 days.</div>
+          </li>
+        </ul>
+        <div class="empty" data-when="empty" data-display="grid" style="padding:16px 12px">
+          <strong>No disputes</strong>
+          <span class="small">If your number has reports you think are wrong, open it in Scam checker and choose "This is my number: dispute".</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" aria-labelledby="detH" style="display:grid;gap:12px" data-when="list correction withdraw-confirm rejected" data-display="grid">
+        <div class="card-h">
+          <div><h2 class="panel" id="detH">Report details</h2>
+            <p data-when="list correction withdraw-confirm">RPT-7K2Q-49</p><p data-when="rejected">RPT-9QD2-07</p></div>
+          <span class="badge info" data-when="list correction withdraw-confirm" data-display="flex"><lucide-icon name="hourglass" size="12"></lucide-icon>Pending</span>
+          <span class="badge neutral" data-when="rejected" data-display="flex"><lucide-icon name="circle-x" size="12"></lucide-icon>Not approved</span>
+        </div>
+
+        <!-- Pending report -->
+        <div data-when="list withdraw-confirm" data-display="grid" style="gap:12px">
+          <dl class="kv">
+            <dt>Number</dt><dd>055 012 3456</dd>
+            <dt>Category</dt><dd>Mobile money scam</dd>
+            <dt>When</dt><dd>11 Dec 2026</dd>
+            <dt>Region</dt><dd>Greater Accra</dd>
+          </dl>
+          <div class="quote">They called saying I'd received money by mistake and asked me to send it back. Then they asked for my mobile money PIN to "reverse" it. I didn't share it and hung up.</div>
+          <ul class="timeline">
+            <li><time>12 Dec, 14:21</time><span>Submitted for moderation</span></li>
+            <li><time>—</time><span class="muted">Waiting for a moderator</span></li>
+          </ul>
+          <div class="act">
+            <button class="btn" data-go="correction"><lucide-icon name="pencil"></lucide-icon>Correct or add details</button>
+            <button class="btn btn-danger-outline" data-go="withdraw-confirm"><lucide-icon name="undo-2"></lucide-icon>Withdraw</button>
+          </div>
+        </div>
+
+        <!-- Correction -->
+        <form data-when="correction" data-display="grid" style="gap:12px" onsubmit="return false">
+          <p class="small muted" style="margin:0">While a report is pending you can fix the category or add details. The number can't be changed: withdraw and send a new report instead.</p>
+          <div class="field"><label for="cc">Category</label><select class="input" id="cc"><option selected>Mobile money scam</option><option>Impersonation</option><option>Fake prize or lottery</option><option>Investment scam</option><option>Phishing SMS or link</option><option>Other</option></select></div>
+          <div class="field"><label for="cd">What happened</label><textarea class="input" id="cd" maxlength="1000">They called saying I'd received money by mistake and asked me to send it back. Then they asked for my mobile money PIN to "reverse" it. I didn't share it and hung up. They called again the next morning from the same number.</textarea>
+            <div class="hint">Don't include other people's personal data. 228 / 1000</div></div>
+          <div class="act"><button class="btn btn-primary" data-go="list"><lucide-icon name="check"></lucide-icon>Save changes</button><button class="btn" data-go="list">Cancel</button></div>
+        </form>
+
+        <!-- Rejected -->
+        <div data-when="rejected" data-display="grid" style="gap:12px">
+          <dl class="kv">
+            <dt>Number</dt><dd>020 118 7730</dd>
+            <dt>Category</dt><dd>Fake prize or lottery</dd>
+            <dt>Reviewed</dt><dd>4 Jul 2026</dd>
+          </dl>
+          <div class="banner" style="margin:0"><lucide-icon name="message-square-text"></lucide-icon><span><strong>Moderator's reason:</strong> The description includes another person's full name and account number. Reports can't include other people's personal data. You're welcome to report again without them.</span></div>
+          <ul class="timeline">
+            <li><time>2 Jul, 09:12</time><span>Submitted for moderation</span></li>
+            <li class="warn"><time>4 Jul, 16:40</time><span>Not approved, with reason</span></li>
+          </ul>
+          <p class="small muted" style="margin:0">Not-approved reports never count toward a number's label. Their text is deleted after 30 days.</p>
+          <div class="act">
+            <a class="btn btn-primary" href="15-submit-report.html"><lucide-icon name="flag"></lucide-icon>Report again</a>
+            <button class="btn"><lucide-icon name="message-circle-question"></lucide-icon>Ask for another review</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="stH" style="display:grid;gap:10px">
+        <h2 class="panel" id="stH">Statuses</h2>
+        <ul class="rules-list">
+          <li><lucide-icon name="hourglass"></lucide-icon><span><strong>Pending</strong>Waiting for a moderator. You can correct it or withdraw it.</span></li>
+          <li><lucide-icon name="circle-check"></lucide-icon><span><strong>Approved</strong>Counts toward the number's label for 12 months. Your name and text are never shown. You can still withdraw it.</span></li>
+          <li><lucide-icon name="circle-x"></lucide-icon><span><strong>Not approved</strong>Didn't meet the rules. The moderator's reason is shown.</span></li>
+          <li><lucide-icon name="undo-2"></lucide-icon><span><strong>Withdrawn</strong>You took it back. It isn't counted.</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="dlg-scrim" data-when="withdraw-confirm" data-display="grid">
+    <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="wH" aria-describedby="wD">
+      <h2 id="wH"><lucide-icon name="triangle-alert"></lucide-icon>Withdraw this report?</h2>
+      <p id="wD" class="muted" style="margin:0">Report RPT-7K2Q-49 about 055 012 3456 won't be reviewed or counted. Its text is deleted. This can't be undone, but you can send a new report later.</p>
+      <div class="b"><button class="btn" data-go="list">Keep report</button><button class="btn btn-danger" data-go="withdrawn"><lucide-icon name="undo-2"></lucide-icon>Withdraw</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+</body>
+</html>

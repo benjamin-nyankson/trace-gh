@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraceGH · 08 Live tracking (design)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="_kit/kit.css">
+<style>
+  .lt { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: start; }
+  .map-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .map-card .map { height: 560px; }
+  .card-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-h p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .rail { display: flex; flex-direction: column; gap: 12px; }
+  .sess { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--inset); }
+  .sess.sel { border-color: color-mix(in oklab, var(--accent-fg) 60%, transparent); box-shadow: inset 3px 0 0 var(--accent-fg); }
+  .sess-top { display: flex; align-items: center; gap: 10px; }
+  .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+  .av.b { background: color-mix(in oklab, var(--accent) 30%, transparent); color: var(--accent-fg); }
+  .av.g { background: color-mix(in oklab, var(--primary) 30%, transparent); color: var(--primary-fg); }
+  .sess-top .who { min-width: 0; flex: 1; }
+  .sess-top .who strong { display: block; font-weight: 600; }
+  .sess-top .who span { font-size: 12px; color: var(--muted); }
+  .sess-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .sess-foot .btn { --h: 32px; padding: 0 10px; font-size: 12px; margin-left: auto; }
+  .btn-danger-outline { background: transparent; border-color: var(--danger); color: var(--danger); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; text-align: right; font-weight: 500; }
+  .note { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+  .note lucide-icon { padding-top: 1px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); box-shadow: 0 2px 8px #0003; }
+  .chip.warn { border-color: color-mix(in oklab, var(--warning) 55%, transparent); background: color-mix(in oklab, var(--warning) 14%, var(--surface)); }
+  .chip.warn lucide-icon { color: var(--warning); }
+  .chip.info lucide-icon { color: var(--accent-fg); }
+  .chip.err { border-color: color-mix(in oklab, var(--danger) 55%, transparent); background: color-mix(in oklab, var(--danger) 10%, var(--surface)); }
+  .chip.err lucide-icon { color: var(--danger); }
+  .empty { text-align: center; padding: 20px 12px; display: grid; gap: 6px; justify-items: center; color: var(--muted); }
+  .empty lucide-icon { color: var(--muted); }
+  .conn { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .conn .d { width: 8px; height: 8px; border-radius: 50%; }
+  @media (max-width: 1023px) { .lt { grid-template-columns: 1fr; } .map-card .map { height: 480px; } }
+  @media (max-width: 767px) { .map-card { padding: 8px; } .map-card .map { height: 380px; } }
+</style>
+</head>
+<body data-nav="live-tracking" data-layers data-states="live,waiting,stale,reconnecting,ended,no-sessions,loading" data-sharing-when="live waiting stale reconnecting ended loading">
+
+<main class="app-main" id="main">
+  <header class="page-head">
+    <div class="titles">
+      <h1 class="page">Live Tracking</h1>
+      <p>Only people who chose to share with you, and your own shares. Locations come from consenting devices, never from phone numbers.</p>
+    </div>
+    <div class="tools">
+      <span class="conn hide-sm" data-when="live waiting stale ended" data-display="flex"><span class="d" style="background:var(--primary-fg)"></span>Connected · live updates</span>
+      <span class="conn hide-sm" data-when="reconnecting" data-display="flex"><lucide-icon name="loader-circle" class="spin" size="14"></lucide-icon>Reconnecting…</span>
+      <a class="btn" href="09-share-location.html"><lucide-icon name="share-2"></lucide-icon><span>Share my location</span></a>
+      <button class="btn btn-icon" data-theme-toggle><lucide-icon name="sun"></lucide-icon></button>
+    </div>
+  </header>
+
+  <div class="lt">
+    <section class="card map-card" aria-labelledby="mapH">
+      <div class="card-h">
+        <div><h2 class="panel" id="mapH">Authorized shared locations</h2><p>Accuracy circle and capture time shown for every point. Africa/Accra time.</p></div>
+        <span class="badge demo">Demo</span>
+      </div>
+      <div id="map">
+        <div class="map-chip" data-when="waiting" data-display="flex"><div class="chip info"><lucide-icon name="loader-circle" class="spin" size="14"></lucide-icon><span><strong>Waiting for Kofi's first location.</strong> Their browser has to allow location access.</span></div></div>
+        <div class="map-chip" data-when="stale" data-display="flex"><div class="chip warn"><lucide-icon name="clock-alert" size="14"></lucide-icon><span><strong>Kofi · last update 6 min ago, not live.</strong> Shown greyed until a new point arrives.</span></div></div>
+        <div class="map-chip" data-when="reconnecting" data-display="flex"><div class="chip err"><lucide-icon name="wifi-off" size="14"></lucide-icon><span><strong>Connection lost.</strong> Reconnecting (attempt 2). Points are paused, not live.</span></div></div>
+        <div class="map-chip" data-when="ended" data-display="flex"><div class="chip info"><lucide-icon name="circle-stop" size="14"></lucide-icon><span><strong>Kofi stopped sharing at 14:05.</strong> Their location was removed from your view.</span></div></div>
+        <div class="map-overlay" data-when="no-sessions" data-display="grid"><div class="box">
+          <lucide-icon name="users" size="28"></lucide-icon>
+          <strong>No one is sharing with you right now</strong>
+          <span class="small muted">You only see a location when its owner invites you and you accept. You can't search for a person or a phone number here.</span>
+          <a class="btn btn-primary" href="09-share-location.html" style="margin-top:4px"><lucide-icon name="share-2"></lucide-icon>Share my location</a>
+        </div></div>
+        <div class="map-overlay" data-when="loading" data-display="grid" style="background:color-mix(in oklab,var(--inset) 80%,transparent)"><div class="skel" style="width:220px;height:14px"></div></div>
+      </div>
+    </section>
+
+    <div class="rail">
+      <section class="card" aria-labelledby="sessH" style="display:flex;flex-direction:column;gap:10px">
+        <div class="card-h"><div><h2 class="panel" id="sessH">Sessions</h2><p>Consented, time-limited. Either side can end them.</p></div></div>
+
+        <div data-when="loading" data-display="grid" style="gap:8px"><div class="skel" style="height:86px"></div><div class="skel" style="height:86px"></div></div>
+
+        <div class="empty" data-when="no-sessions" data-display="grid"><lucide-icon name="radio" size="22"></lucide-icon><span>No active sessions.</span><span class="small">Invitations you accept appear here.</span></div>
+
+        <!-- Viewing Kofi -->
+        <article class="sess sel" data-when="live waiting stale reconnecting" data-display="grid" aria-label="Kofi Boateng shares with you">
+          <div class="sess-top"><span class="av b" aria-hidden="true">KB</span><div class="who"><strong>Kofi Boateng → you</strong><span>Pixel 7 · Live only</span></div>
+            <span class="badge ok" data-when="live" data-display="flex"><lucide-icon name="radio" size="12"></lucide-icon>Live</span>
+            <span class="badge info" data-when="waiting" data-display="flex"><lucide-icon name="hourglass" size="12"></lucide-icon>Waiting</span>
+            <span class="badge warn" data-when="stale" data-display="flex"><lucide-icon name="clock-alert" size="12"></lucide-icon>Stale</span>
+            <span class="badge err" data-when="reconnecting" data-display="flex"><lucide-icon name="wifi-off" size="12"></lucide-icon>Paused</span>
+          </div>
+          <div class="sess-foot"><lucide-icon name="timer" size="14"></lucide-icon><span><strong>38 min left</strong> · ends 14:40</span><button class="btn">Stop viewing</button></div>
+        </article>
+        <article class="sess" data-when="ended" data-display="grid" aria-label="Kofi Boateng session ended">
+          <div class="sess-top"><span class="av b" aria-hidden="true">KB</span><div class="who"><strong>Kofi Boateng → you</strong><span>Pixel 7 · Live only</span></div><span class="badge"><lucide-icon name="circle-stop" size="12"></lucide-icon>Ended</span></div>
+          <div class="sess-foot muted">Stopped by Kofi at 14:05 · no location kept for you</div>
+        </article>
+
+        <!-- My share to Ama -->
+        <article class="sess" data-when="live waiting stale reconnecting ended" data-display="grid" aria-label="You share with Ama Owusu">
+          <div class="sess-top"><span class="av g" aria-hidden="true">AO</span><div class="who"><strong>You → Ama Owusu</strong><span>Galaxy A14 · Live + history</span></div><span class="badge ok"><lucide-icon name="radio" size="12"></lucide-icon>Sharing</span></div>
+          <div class="sess-foot"><lucide-icon name="timer" size="14"></lucide-icon><span><strong>52 min left</strong> · ends 14:54</span><button class="btn btn-danger-outline"><lucide-icon name="square" size="14"></lucide-icon>Stop sharing</button></div>
+        </article>
+      </section>
+
+      <section class="card" aria-labelledby="selH" style="display:flex;flex-direction:column;gap:10px" data-when="live waiting stale reconnecting" data-display="flex">
+        <div class="card-h"><div><h2 class="panel" id="selH">Kofi's location</h2><p>Selected on the map</p></div><button class="btn btn-icon" style="--h:32px" aria-label="Centre map on Kofi"><lucide-icon name="locate-fixed"></lucide-icon></button></div>
+        <dl class="kv">
+          <dt>Captured</dt>
+          <dd><span data-when="live">14:02:31 (12 s ago)</span><span data-when="waiting" class="muted">No location yet</span><span data-when="stale">13:56:20 (6 min ago)</span><span data-when="reconnecting">14:02:31 (last received)</span></dd>
+          <dt>Accuracy</dt>
+          <dd><span data-when="live reconnecting">±18 m</span><span data-when="stale">±42 m</span><span data-when="waiting" class="muted">n/a</span></dd>
+          <dt>Status</dt>
+          <dd><span data-when="live" style="color:var(--primary-fg)">Live</span><span data-when="waiting">Waiting for first point</span><span data-when="stale" style="color:var(--warning)">Not live (over 2 min)</span><span data-when="reconnecting" style="color:var(--danger)">Paused, reconnecting</span></dd>
+          <dt>Session ends</dt><dd>14:40</dd>
+        </dl>
+        <p class="note" style="margin:0"><lucide-icon name="info" size="14"></lucide-icon><span>Kofi's location updates only while TraceGH is open on his phone. TraceGH never tracks in the background, so a point goes stale when the app is closed.</span></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="_kit/shell.js"></script>
+<script src="_kit/kit.js"></script>
+<script src="_kit/ghana.js"></script>
+<script src="_kit/map.js"></script>
+<script>
+  var m = TG.map(document.getElementById('map'), {
+    view: [-2.75, 4.65, 0.85, 7.55],
+    focus: ['GH-AH', 'GH-AA'],
+    label: 'Map of southern Ghana with authorized shared locations',
+    legend: [
+      ['background:var(--accent-fg)', 'Shared with me (live)'],
+      ['background:var(--primary-fg)', 'My device (sharing)'],
+      ['border:1.5px dashed var(--muted);background:transparent', 'Not live, over 2 min'],
+      ['border:1px solid var(--accent-fg);background:color-mix(in oklab,var(--accent-fg) 15%,transparent)', 'Accuracy circle (min 12 px)'],
+    ],
+  });
+  var mine = { lon: -0.2, lat: 5.62, label: 'My Galaxy A14 · 8 s ago', color: 'var(--primary-fg)', acc: 14, left: true };
+  var P = {
+    live: [{ lon: -1.6, lat: 6.7, label: 'Kofi · Pixel 7 · 12 s ago', acc: 16 }, mine],
+    waiting: [mine],
+    stale: [{ lon: -1.6, lat: 6.7, label: 'Kofi · 6 min ago · not live', acc: 22, stale: true }, mine],
+    reconnecting: [{ lon: -1.6, lat: 6.7, label: 'Kofi · paused 14:02', acc: 16, stale: true }, Object.assign({}, mine, { stale: true, label: 'My Galaxy A14 · paused' })],
+    ended: [mine],
+    'no-sessions': [],
+    loading: [],
+  };
+  function paint(s) { m.draw(P[s] || []); }
+  document.addEventListener('tg:state', function (e) { paint(e.detail); });
+  paint(document.body.dataset.state);
+</script>
+</body>
+</html>
