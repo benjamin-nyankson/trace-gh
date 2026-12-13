@@ -11,3 +11,11 @@ allowBuilds:
   '@swc/core': false
   '@prisma/engines': true
   prisma: true
+
+# Security overrides (Phase 11 dependency audit). Each targets a patched release older than
+# the 7-day minimum release age.
+# effect: GHSA-7589-6fvf-x4pw (ReDoS), pulled in by @prisma/config, which pins 3.20.0.
+# minimatch: GHSA-3924-r96c-gp9w, pulled in by @nestjs/cli, which pins 11.0.9.
+overrides:
+  '@prisma/config>effect': 3.22.6
+  '@nestjs/cli>minimatch': 11.0.10

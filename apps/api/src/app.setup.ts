@@ -2,15 +2,21 @@ import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { API_VERSION_PREFIX, APP_NAME, CSRF_HEADER, REQUEST_ID_HEADER } from '@tracegh/constants';
 import { cookieNames } from './auth/cookies.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { requestIdMiddleware } from './common/request-id.middleware.js';
-import type { AppConfig } from './config/env.js';
+import { type AppConfig, swaggerIsEnabled } from './config/env.js';
 import { SharingIoAdapter } from './sharing/sharing-io.adapter.js';
 
 export const REQUEST_BODY_LIMIT = '100kb';
+
+function noStore(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
 
 /**
  * Applies cross-cutting HTTP configuration. Shared by main.ts and the e2e tests so the
@@ -18,6 +24,9 @@ export const REQUEST_BODY_LIMIT = '100kb';
  */
 export function configureApp(app: NestExpressApplication, config: AppConfig): void {
   app.use(requestIdMiddleware);
+  // Every API response is private by default: browsers, proxies and service workers must
+  // never store it. Individual routes may not opt out (Phase 11 cache policy).
+  app.use(noStore);
   app.use(helmet());
   app.disable('x-powered-by');
   app.set('trust proxy', config.NODE_ENV === 'production' ? 1 : false);
@@ -47,7 +56,7 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): vo
   app.useWebSocketAdapter(new SharingIoAdapter(app, config));
   app.enableShutdownHooks();
 
-  if (config.SWAGGER_ENABLED) {
+  if (swaggerIsEnabled(config)) {
     SwaggerModule.setup('docs', app, () => createOpenApiDocument(app, config), {
       jsonDocumentUrl: 'docs-json',
     });

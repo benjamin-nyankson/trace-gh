@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cookiesAreSecure, googleOAuthConfigured, parseConfig } from './env.js';
+import { cookiesAreSecure, googleOAuthConfigured, parseConfig, swaggerIsEnabled } from './env.js';
 
 const validEnv = {
   APP_ORIGIN: 'http://localhost:3000',
@@ -16,7 +16,6 @@ describe('parseConfig', () => {
       HOST: '0.0.0.0',
       PORT: 4000,
       APP_ORIGIN: 'http://localhost:3000',
-      SWAGGER_ENABLED: true,
       DATABASE_HEALTH_TIMEOUT_MS: 2000,
       DATABASE_CONNECT_TIMEOUT_MS: 10_000,
     });
@@ -58,6 +57,31 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ ...validEnv, SWAGGER_ENABLED: 'yes' })).toThrow(/SWAGGER_ENABLED/);
   });
 
+  it('turns the API docs off by default in production only', () => {
+    expect(swaggerIsEnabled(parseConfig(validEnv))).toBe(true);
+    const prod = { ...validEnv, NODE_ENV: 'production', APP_ORIGIN: 'https://app.example.test' };
+    expect(swaggerIsEnabled(parseConfig(prod))).toBe(false);
+    expect(swaggerIsEnabled(parseConfig({ ...prod, SWAGGER_ENABLED: 'true' }))).toBe(true);
+  });
+
+  it('requires https origins and callback in production', () => {
+    expect(() => parseConfig({ ...validEnv, NODE_ENV: 'production' })).toThrow(
+      /APP_ORIGIN: Must use https/,
+    );
+    expect(() =>
+      parseConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'https://app.example.test',
+        API_ORIGIN: 'http://api.example.test',
+      }),
+    ).toThrow(/API_ORIGIN: Must use https/);
+    expect(
+      parseConfig({ ...validEnv, NODE_ENV: 'production', APP_ORIGIN: 'https://app.example.test' })
+        .APP_ORIGIN,
+    ).toBe('https://app.example.test');
+  });
+
   it('requires long, distinct auth secrets', () => {
     expect(() => parseConfig({ ...validEnv, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
     expect(() => parseConfig({ ...validEnv, REFRESH_SECRET: validEnv.JWT_SECRET })).toThrow(
@@ -90,9 +114,22 @@ describe('parseConfig', () => {
 
   it('defaults cookies to secure only in production and forbids insecure production cookies', () => {
     expect(cookiesAreSecure(parseConfig(validEnv))).toBe(false);
-    expect(cookiesAreSecure(parseConfig({ ...validEnv, NODE_ENV: 'production' }))).toBe(true);
+    expect(
+      cookiesAreSecure(
+        parseConfig({
+          ...validEnv,
+          NODE_ENV: 'production',
+          APP_ORIGIN: 'https://app.example.test',
+        }),
+      ),
+    ).toBe(true);
     expect(() =>
-      parseConfig({ ...validEnv, NODE_ENV: 'production', COOKIE_SECURE: 'false' }),
+      parseConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'https://app.example.test',
+        COOKIE_SECURE: 'false',
+      }),
     ).toThrow(/COOKIE_SECURE/);
   });
 });

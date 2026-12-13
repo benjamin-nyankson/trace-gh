@@ -35,7 +35,7 @@ export class AppModule {
         // In-memory throttling is sufficient for the single-instance POC (no Redis).
         ThrottlerModule.forRoot({
           throttlers: [
-            { name: 'default', ttl: ONE_MINUTE_MS, limit: 300 },
+            { name: 'default', ttl: ONE_MINUTE_MS, limit: config.RATE_LIMIT_PER_MINUTE },
             {
               name: 'auth',
               ttl: ONE_MINUTE_MS,

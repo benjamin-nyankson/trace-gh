@@ -47,7 +47,8 @@ export const envSchema = z
     // How long a query waits for a pooled connection. Kept apart from the readiness timeout:
     // a burst of parallel queries (such as the account export) must not fail as fast as a probe.
     DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
-    SWAGGER_ENABLED: booleanString.default(true),
+    /** API docs at /docs. Unset: on locally, off in production (the docs map every route). */
+    SWAGGER_ENABLED: booleanString.optional(),
 
     JWT_SECRET: secret,
     REFRESH_SECRET: secret,
@@ -55,6 +56,8 @@ export const envSchema = z
     ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     REAUTH_WINDOW_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+    /** General per-IP request limit for every HTTP route. */
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(300),
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
     COOKIE_SECURE: booleanString.optional(),
     LOOKUP_RATE_LIMIT_PER_MINUTE: z.coerce
@@ -129,6 +132,13 @@ export const envSchema = z
           'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL must be set together',
       });
     }
+    // Secure, __Host- cookies and the OAuth redirect only work over HTTPS in production.
+    for (const key of ['APP_ORIGIN', 'API_ORIGIN', 'GOOGLE_CALLBACK_URL'] as const) {
+      const value = env[key];
+      if (env.NODE_ENV === 'production' && value && !value.startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'Must use https:// in production' });
+      }
+    }
     if (env.NODE_ENV === 'production' && env.COOKIE_SECURE === false) {
       ctx.addIssue({
         code: 'custom',
@@ -155,6 +165,11 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error(`Invalid API environment configuration: ${issues}`);
   }
   return result.data;
+}
+
+/** API docs default to on locally and off in production. */
+export function swaggerIsEnabled(config: AppConfig): boolean {
+  return config.SWAGGER_ENABLED ?? config.NODE_ENV !== 'production';
 }
 
 /** Secure cookies default to on in production and off for local http development. */

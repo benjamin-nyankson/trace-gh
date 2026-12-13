@@ -327,11 +327,33 @@ Zustand holds UI state only.
 
 ## Security notes
 
+The Phase 11 review (threat model, authorization matrix, retention, cache policy, rate
+limits, dependency audit and unresolved risks) is in
+[docs/security/threat-model.md](docs/security/threat-model.md). **Real-user deployment is
+blocked until a privacy and retention review approves it.**
+
 - Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.
 - CORS allows only `APP_ORIGIN`; Helmet headers; 100 kB body limit; DTO whitelist validation.
+- Every API response is `Cache-Control: no-store`. No service worker or offline cache.
+- Web pages carry a per-request nonce Content Security Policy (`apps/web/src/proxy.ts`):
+  scripts need the nonce, connections go only to this origin and the map tile host, and the
+  app cannot be framed.
+- In production, `APP_ORIGIN`, `API_ORIGIN` and `GOOGLE_CALLBACK_URL` must be `https://`, and
+  the API docs at `/docs` are off unless `SWAGGER_ENABLED=true`.
+- Rate limits: `RATE_LIMIT_PER_MINUTE` (300, every route, per IP),
+  `AUTH_RATE_LIMIT_PER_MINUTE` (10), lookups 10/min and 100/day per user.
+- Retention sweep: also deletes audit events after 12 months and expired sign-in sessions a
+  day after expiry.
 - Logs never include connection strings, secrets, coordinates or request bodies.
-- Dependency install scripts are denied by default (`pnpm-workspace.yaml#allowBuilds`).
+- Dependency install scripts are denied by default (`pnpm-workspace.yaml#allowBuilds`);
+  security `overrides` there pin patched versions of build-tool dependencies.
 - Zero paid services. Hosting candidates in IMPLEMENTATION.md §7 are unverified.
+
+Phase 11 test suites: `apps/api/test/authorization.integration-spec.ts` (every route against
+no sign-in, missing CSRF, wrong role, and another user's IDs as a stranger and as an admin;
+plus a log scan), `apps/api/test/retention.integration-spec.ts`, and the browser suites
+`apps/web/e2e/security.spec.ts` (CSP, storage, no service worker) and
+`apps/web/e2e/performance.spec.ts` (MapLibre loads only on map pages, once).
 
 ## CI
 

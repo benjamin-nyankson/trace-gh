@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { APP_NAME } from '@tracegh/constants';
 import { Providers } from '@/components/providers';
@@ -20,13 +21,17 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>): ReactNode {
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>): Promise<ReactNode> {
+  // Per-request CSP nonce from src/proxy.ts (pages are rendered per request).
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     // data-theme is replaced before first paint by THEME_INIT_SCRIPT with the stored choice,
     // so React must not warn about the attribute differing from the server HTML.
     <html lang="en-GH" data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-dvh antialiased">
         <Providers>{children}</Providers>

@@ -35,7 +35,10 @@ export const PROPOSED_RETENTION_DEFAULTS = {
    */
   locationHistoryHours: 7 * 24,
   lookupHistoryDays: 7,
-  auditLogDays: 30,
+  /** Approved on screen 22: audit events are kept 12 months, then purged. */
+  auditLogDays: 365,
+  /** Expired refresh-session rows are deleted this long after expiry. */
+  refreshSessionGraceDays: 1,
 } as const;
 
 /** PROPOSED: minimum distinct reports before any regional aggregate is displayed. */

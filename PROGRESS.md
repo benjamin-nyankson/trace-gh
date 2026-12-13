@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 10 COMPLETE (all approved screens built against the real API and verified 2026-12-13). Waiting for the owner's approval before Phase 11.
+Status: Phase 11 COMPLETE (security, privacy and performance review verified 2026-12-13). Waiting for the owner's approval before Phase 12. Real-user deployment blocked pending a privacy review.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -13,8 +13,8 @@ Status: Phase 10 COMPLETE (all approved screens built against the real API and v
 | 7 Device recovery | COMPLETE | format/lint/typecheck/test/build pass; 179 unit/e2e tests (validators 43, web 59, API 74, constants 3) + 103 integration tests (16 new device recovery, 1 new schema) + 35 Playwright tests pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 8" (2026-12-13) |
 | 8 Fraud intelligence | COMPLETE | format/lint/typecheck/test/build pass; 188 unit/e2e tests (validators 45, web 59, API 81, constants 3) + 121 integration tests (16 new fraud, 2 new schema) + 35 Playwright tests pass; clean-DB migration, legacy-data migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 9" (2026-12-13) |
 | 9 Synthetic lab | COMPLETE | format/lint/typecheck/test/build pass; 200 unit tests (validators 53, web 63, API 81, constants 3) + 132 integration tests (11 new lab) + 40 Playwright tests (5 new lab) pass; clean-DB migration, legacy-row migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 10" (2026-12-13) |
-| 10 Dashboard | COMPLETE | format/lint/typecheck/test/build pass; 210 unit tests (validators 53, web 72, API 82, constants 3) + 143 integration tests (9 new dashboard, 2 new trails) + 100 Playwright tests (60 new: 14 signed-in screens at 1440/390 in both themes with axe, plus 4 journeys) pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Pending |
-| 11 Security/privacy | NOT_STARTED | Not run | Pending |
+| 10 Dashboard | COMPLETE | format/lint/typecheck/test/build pass; 210 unit tests (validators 53, web 72, API 82, constants 3) + 143 integration tests (9 new dashboard, 2 new trails) + 100 Playwright tests (60 new: 14 signed-in screens at 1440/390 in both themes with axe, plus 4 journeys) pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 11" (2026-12-13) |
+| 11 Security/privacy | COMPLETE | format/lint/typecheck/test/build pass; 215 unit tests (validators 53, web 75, API 84, constants 3) + 155 integration tests (8 negative authorization, 4 retention new) + 113 Playwright tests (11 CSP/storage, 2 map performance new) pass; `pnpm audit` clean; frozen-lockfile install pass | Pending |
 | 12 Release | NOT_STARTED | Not run | Pending |
 
 ## Confirmed decisions
@@ -825,10 +825,102 @@ IMPLEMENTATION.md: "Integrate approved design across screens, scoped metrics, ch
 - Carried over: email delivery (blocks reporting, disputes and sharing for password accounts, and the recovery and verification screens); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
 
 ### User approval (actual message/date)
-Pending.
+"phase 11", 2026-12-13.
 
 ### Next eligible phase
 Phase 11, Security/privacy, only after you approve Phase 10.
+
+---
+
+## Phase 11 record
+
+### Phase / status / date
+Phase 11, Security/privacy/performance. COMPLETE, 2026-12-13. Waiting for owner approval. Real-user deployment stays blocked pending a privacy review.
+
+### Scope and acceptance criteria
+IMPLEMENTATION.md: "Review threat model, retention jobs, data deletion, OAuth/cookie configuration, rate limits, authorization matrix, dependency audit, PWA cache policy and map performance. Acceptance: negative authorization suite, no sensitive logs/cache, retention verified, accessibility checks, documented unresolved risks. Real-user deployment blocked pending privacy review."
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Threat model and authorization matrix | PASS | `docs/security/threat-model.md`: data held, threats and controls, the 73-route matrix, retention, cache policy, rate limits, dependency audit, unresolved risks. |
+| Negative authorization suite | PASS | `apps/api/test/authorization.integration-spec.ts` (8 tests). It reads every `/v1/` route from the running router and fails if a route is added without a matrix entry. Anonymous gets 401 on all 64 non-public routes; all 39 mutating routes refuse a missing CSRF token (403); admin and moderator routes refuse lower roles (403); a stranger **and an admin** get 404 on all 23 routes that take another user's ID, with no coordinates in the body; the owner and the invited viewer still succeed; refused calls change nothing. |
+| No sensitive logs | PASS | The same suite captures every API log line during the run and checks for emails, coordinates, tokens, phone digits and the number key: none found. |
+| No sensitive cache | PASS | Every API response sends `Cache-Control: no-store` (checked on every route above). Browser test: no service worker, no Cache Storage, only the theme in localStorage, sign-in cookies unreadable from script, no coordinates in URLs. |
+| Retention verified | PASS | `apps/api/test/retention.integration-spec.ts` (4 tests): audit events older than 365 days removed, refresh sessions removed 1 day after expiry (revoked, unexpired ones kept for reuse detection), lookup history older than 7 days removed. Earlier phases already test locations, shares, reports and lab data. |
+| OAuth and cookie configuration | PASS | Production now refuses to start unless APP_ORIGIN, API_ORIGIN and the Google callback use https (unit tested). Cookies stay httpOnly, SameSite=Lax, Secure in production. |
+| Rate limits | PASS | General per-IP limit is now configurable (`RATE_LIMIT_PER_MINUTE`, default 300); auth, lookup, report and share limits unchanged. |
+| Dependency audit | PASS | `pnpm audit`: 1 high (effect, ReDoS, via Prisma config) and 1 low (minimatch, via Nest CLI), both build or dev tools. Fixed with two pinned overrides; now "No known vulnerabilities found". |
+| Web security headers | PASS | Per-request nonce Content Security Policy from `src/proxy.ts` (no `unsafe-eval` in production, `frame-ancestors 'none'`, `object-src 'none'`). Browser test loads 9 pages, including admin, and sees no CSP violations. |
+| PWA cache policy and map performance | PASS | No service worker by design (documented). Browser test: MapLibre isn't loaded on pages without a map, is loaded exactly once on the Overview, all scripts are same-origin production builds, total under 4 MB. |
+| Accessibility checks | PASS | The full Playwright suite, including axe scans of every screen at 1440 and 390 in both themes, still passes with the CSP on. |
+| Documented unresolved risks | PASS | Section 8 of the threat model (11 risks, below). |
+
+### Changed files
+- New: `docs/security/threat-model.md`, `apps/api/test/authorization.integration-spec.ts`, `apps/api/test/retention.integration-spec.ts`, `apps/web/src/proxy.ts`, `apps/web/src/lib/csp.ts` and `csp.test.ts`, `apps/web/src/lib/zod-config.ts`, `apps/web/e2e/security.spec.ts`, `apps/web/e2e/performance.spec.ts`.
+- API changed: `app.setup.ts` (no-store on every response; Swagger switch), `app.module.ts` (general rate limit from config), `config/env.ts` and `env.spec.ts` (https in production, `RATE_LIMIT_PER_MINUTE`, Swagger off by default in production), `reports/reports-cleanup.service.ts` (also purges lookup history, audit events and expired refresh sessions), `.env.example`.
+- Web changed: `src/app/layout.tsx` (theme script carries the nonce), `src/components/providers.tsx` (loads the zod setting).
+- Shared: `packages/constants/src/index.ts` (audit retention 365 days, refresh-session grace 1 day).
+- `pnpm-workspace.yaml` (security overrides), `pnpm-lock.yaml`, `README.md` (security notes), `PROGRESS.md`.
+
+### Migrations
+None. No schema change in this phase.
+
+### Commands executed and exit codes (repository root, 2026-12-13)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm audit` | 1 → 0 | 1 high, 1 low → none after overrides |
+| `pnpm install --frozen-lockfile` | 0 | |
+| `pnpm format:check` | 1 → 0 | 13 files reformatted with prettier |
+| `pnpm lint` | 1 → 0 | 2 errors in `performance.spec.ts` fixed (needless `async`, regex → `includes`) |
+| `pnpm typecheck` | 1 → 0 | 1 error in the authorization suite (Express router cast) fixed |
+| `pnpm test` | 0 | constants 3, validators 53, web 75 (3 new CSP), API 84 (2 new env) |
+| `pnpm build` | 0 | All pages now render per request (needed for the nonce) |
+| Integration (`vitest.integration.config.ts`, disposable PostgreSQL 18) | 0 | 155/155 (12 new); the two edited suites re-run after the fixes: 12/12 |
+| `playwright test` (web, built app) | 0 | 113/113 in 3.7 min (13 new); security and performance specs re-run after the fixes: 13/13 |
+
+### Test results and manual verification
+- Problems found and fixed during the phase:
+  - The route inventory first counted Swagger's `/docs` routes; the matrix now covers `/v1/` only, and Swagger is off by default in production.
+  - The retention test broke a database check (session expiry before creation); the test data was wrong, not the code.
+  - Under the new CSP, zod's speed-up probe (`new Function`) caused eval violations on signed-in pages; zod now runs in its no-eval mode.
+  - Public pages have no app shell, so the security test waits for their heading instead.
+- The test database was stopped after the run.
+
+### Skipped checks and reasons
+- GitHub CI: the code is on GitHub now, but I didn't check whether the workflow ran (you stopped that check).
+- External penetration test and a formal privacy review: out of scope for a POC; listed as blockers for real users.
+- Real phone GPS and real hosting headers (TLS, HSTS at the edge): no device setup or host yet.
+
+### Security/privacy checks
+- Admin role doesn't override private data: proven on every ID route (404, no coordinates).
+- No coordinates, emails, tokens or numbers in logs during the full authorization run.
+- No offline storage of private data; API responses are never cached.
+
+### Decisions and deviations (for owner review)
+1. **Audit retention 365 days** (was 30 in the proposed constants), to match the approved screen 22 ("kept for 12 months").
+2. **Expired refresh sessions deleted 1 day after expiry**; revoked but unexpired ones are kept so token reuse is still detected.
+3. **Swagger off by default in production** (`SWAGGER_ENABLED=true` turns it on).
+4. **https required in production** for the app, API and Google callback addresses.
+5. **`Cache-Control: no-store` on every API response.**
+6. **CSP allows inline styles** (`style-src 'unsafe-inline'`): MapLibre and Recharts set inline styles. Scripts stay nonce-only.
+7. **zod in no-eval mode**, so the CSP needs no `unsafe-eval`.
+8. **Every page renders per request** (no static pages), which the nonce requires. Slightly more server work; fine for a POC.
+9. **General rate limit configurable** with `RATE_LIMIT_PER_MINUTE` (default 300 per minute per IP).
+10. **Two dependency overrides** (`effect` 3.22.6, `minimatch` 11.0.10), both in build or dev tools only.
+
+### Unresolved risks (threat model section 8)
+Privacy review not done (blocks real users); registration reveals whether an email exists (409); no email delivery; rate limits are in memory (reset on restart, not shared across instances); approved reports are kept indefinitely; no multi-factor sign-in; a phone can be shared under coercion; inline styles allowed; `/design-system` is public; hosting controls unknown; no real-device testing.
+
+### Blockers / decisions requiring approval
+- Privacy review before any real users.
+- Carried over: email delivery; whether to hide `/design-system` in production; Phase 3 decisions 1-3 and 7.
+- Plain `git push` from this folder signs in as `benjamin-digicoast`, which can't write to the repository.
+
+### User approval (actual message/date)
+Pending.
+
+### Next eligible phase
+Phase 12, Release, only after you approve Phase 11.
 
 ---
 
