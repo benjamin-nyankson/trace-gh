@@ -49,6 +49,7 @@ export class NumbersService {
       this.carrier.lookup(number.e164),
     ]);
 
+    await this.history.countUsage(userId, 'LOOKUP');
     if (saveToHistory) {
       await this.history.record(userId, {
         kind: 'LOOKUP',

@@ -4,6 +4,8 @@ import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { useSignedIn } from '@/lib/auth/signed-in';
+import { useUnreadCount } from '@/lib/queries';
 import { useUiStore } from '@/stores/ui-store';
 import { NotificationBell } from './notification-bell';
 
@@ -15,13 +17,16 @@ export function PageHeader({
   title,
   description,
   tools,
-  unreadNotifications = 0,
+  unreadNotifications,
 }: {
   title: ReactNode;
   description?: ReactNode;
   tools?: ReactNode;
   unreadNotifications?: number;
 }): ReactNode {
+  const signedIn = useSignedIn();
+  // Inside the app the bell fetches its own count; reference pages pass a fixed value.
+  const liveUnread = useUnreadCount(signedIn !== null && unreadNotifications === undefined);
   const drawerOpen = useUiStore((s) => s.drawerOpen);
   const setDrawerOpen = useUiStore((s) => s.setDrawerOpen);
   return (
@@ -46,7 +51,7 @@ export function PageHeader({
         {tools}
       </div>
       <div className="flex items-center gap-1 max-md:ml-auto">
-        <NotificationBell unread={unreadNotifications} />
+        <NotificationBell unread={unreadNotifications ?? liveUnread} />
         <ThemeToggle />
       </div>
     </header>

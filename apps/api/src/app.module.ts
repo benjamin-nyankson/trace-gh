@@ -2,6 +2,8 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
+import { JobStatusModule } from './common/job-status.service.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AUTH_RATE_LIMITED_KEY } from './auth/decorators/auth-rate-limit.decorator.js';
@@ -44,6 +46,7 @@ export class AppModule {
           ],
         }),
         PrismaModule,
+        JobStatusModule,
         AuditModule,
         NotificationsModule,
         AuthModule,
@@ -54,6 +57,7 @@ export class AppModule {
         LostDevicesModule,
         ReportsModule,
         SimulationModule,
+        DashboardModule,
         HealthModule,
       ],
       // Guard order: rate limit -> CSRF -> authentication -> role authorization.

@@ -24,7 +24,8 @@ import {
   type MapStatus,
   type MapViewState,
 } from '@/lib/map/adapter';
-import { MAP_ATTRIBUTION, REGIONS_URL } from '@/lib/map/config';
+import { MAP_ATTRIBUTION, REGIONS_URL, type Bounds } from '@/lib/map/config';
+import type { MapPoint } from '@/lib/map/style';
 import { buildPlaceIndex, type RegionCollection } from '@/lib/map/places';
 import { readTheme } from '@/lib/theme';
 import { useUiStore } from '@/stores/ui-store';
@@ -48,27 +49,60 @@ function isRegionCollection(value: unknown): value is RegionCollection {
 }
 
 const noopSubscribe = (): (() => void) => () => undefined;
+const NO_POINTS: readonly MapPoint[] = [];
+const NO_TRAIL: readonly [number, number][] = [];
+
+/** Bounds around points and trail, padded so a single point isn't zoomed to street level. */
+function boundsOf(points: readonly MapPoint[], trail: readonly [number, number][]): Bounds | null {
+  const coords: [number, number][] = [
+    ...points.map((p): [number, number] => [p.longitude, p.latitude]),
+    ...trail,
+  ];
+  if (coords.length === 0) return null;
+  const lngs = coords.map((c) => c[0]);
+  const lats = coords.map((c) => c[1]);
+  const pad = 0.01;
+  return [
+    Math.min(...lngs) - pad,
+    Math.min(...lats) - pad,
+    Math.max(...lngs) + pad,
+    Math.max(...lats) + pad,
+  ];
+}
 
 /**
  * Ghana map: MapLibre through the map adapter, OpenFreeMap tiles, local region outlines, layer
  * toggles, public-place search and an outlines-only fallback when tiles cannot be loaded.
- * It shows no personal location: screens add authorised points in later phases.
+ * Personal locations appear only when a screen passes points the viewer is authorised to see.
  */
 export function GhanaMap({
   label = 'Map of Ghana',
   legend = DEFAULT_LEGEND,
   search = true,
+  points = NO_POINTS,
+  trail = NO_TRAIL,
+  fitKey,
+  overlayNote,
   className,
 }: {
   label?: string;
   legend?: readonly LegendItem[];
   search?: boolean;
+  /** Locations the viewer is authorised to see (screens list them in text beside the map). */
+  points?: readonly MapPoint[];
+  /** The owner's own opt-in trail, oldest first, as [longitude, latitude]. */
+  trail?: readonly [number, number][];
+  /** When this value changes, the view fits the points and trail. */
+  fitKey?: string;
+  /** Short note drawn over the map (for example "No shared locations right now"). */
+  overlayNote?: ReactNode;
   className?: string;
 }): ReactNode {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const adapterRef = useRef<MapAdapter | null>(null);
   const regionsRef = useRef<RegionCollection | undefined>(undefined);
+  const overlayRef = useRef({ points, trail });
   const helpId = useId();
   const theme = useTheme();
   const layers = useUiStore((s) => s.mapLayers);
@@ -107,6 +141,9 @@ export function GhanaMap({
       adapter.setLayers(useUiStore.getState().mapLayers);
       adapter.setTheme(readTheme());
       if (regionsRef.current) adapter.setRegions(regionsRef.current);
+      adapter.setOverlay(overlayRef.current);
+      const b = boundsOf(overlayRef.current.points, overlayRef.current.trail);
+      if (b) adapter.fitBounds(b);
     });
     return () => {
       cancelled = true;
@@ -139,6 +176,17 @@ export function GhanaMap({
   useEffect(() => {
     if (theme) adapterRef.current?.setTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    overlayRef.current = { points, trail };
+    adapterRef.current?.setOverlay({ points, trail });
+  }, [points, trail]);
+
+  useEffect(() => {
+    if (fitKey === undefined) return;
+    const b = boundsOf(overlayRef.current.points, overlayRef.current.trail);
+    if (b) adapterRef.current?.fitBounds(b);
+  }, [fitKey]);
 
   useEffect(() => {
     adapterRef.current?.setLayers(layers);
@@ -184,6 +232,7 @@ export function GhanaMap({
       data-bearing={view.bearing.toFixed(1)}
       data-regions-visible={applied ? String(applied.regions) : undefined}
       data-roads-visible={applied ? String(applied.roads) : undefined}
+      data-point-count={points.length}
       className={cn(
         'relative isolate min-h-80 overflow-hidden rounded-lg border border-border bg-inset',
         fullscreen && 'rounded-none border-0',
@@ -197,7 +246,10 @@ export function GhanaMap({
       <p id={helpId} className="sr-only">
         Use the map buttons to zoom, turn the map back to north, or show all of Ghana. When the map
         itself has focus, arrow keys move it, plus and minus zoom, and Shift with the arrow keys
-        rotates it. The map shows no one&apos;s location.
+        rotates it.{' '}
+        {points.length === 0
+          ? "The map shows no one's location."
+          : 'Locations on the map are also listed in text on this page.'}
       </p>
 
       {status === 'unsupported' ? (
@@ -253,6 +305,13 @@ export function GhanaMap({
               </Banner>
             ) : null}
           </div>
+          {overlayNote ? (
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 z-3 flex -translate-y-1/2 justify-center px-6">
+              <p className="rounded-md border border-border bg-surface/90 px-3 py-2 text-center text-sm text-muted shadow-md">
+                {overlayNote}
+              </p>
+            </div>
+          ) : null}
           <MapLegend items={legend} />
         </>
       )}

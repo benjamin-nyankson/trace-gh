@@ -9,6 +9,9 @@ import { RefreshSessionService } from '../auth/refresh-session.service.js';
 import { AppHttpException } from '../common/app-http.exception.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DevicesService } from '../sharing/devices.service.js';
+import { SharingLifecycleService } from '../sharing/sharing-lifecycle.service.js';
+import type { UpdateProfileDto } from './me.dto.js';
 
 const iso = (date: Date | null): string | null => date?.toISOString() ?? null;
 
@@ -20,8 +23,119 @@ export class MeService {
     private readonly passwords: PasswordService,
     private readonly sessions: RefreshSessionService,
     private readonly audit: AuditService,
+    private readonly devices: DevicesService,
+    private readonly lifecycle: SharingLifecycleService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  async updateProfile(
+    auth: AuthContext,
+    dto: UpdateProfileDto,
+    meta: RequestMeta,
+  ): Promise<UserProfileDto> {
+    const data = {
+      ...(dto.displayName !== undefined ? { displayName: dto.displayName } : {}),
+      ...(dto.historyByDefault !== undefined ? { historyByDefault: dto.historyByDefault } : {}),
+      ...(dto.saveLookupsByDefault !== undefined
+        ? { saveLookupsByDefault: dto.saveLookupsByDefault }
+        : {}),
+      ...(dto.notifyReviews !== undefined ? { notifyReviews: dto.notifyReviews } : {}),
+      ...(dto.notifySharing !== undefined ? { notifySharing: dto.notifySharing } : {}),
+    };
+    if (Object.keys(data).length > 0) {
+      await this.prisma.user.update({ where: { id: auth.userId }, data });
+      await this.audit.record({
+        action: 'ACCOUNT_UPDATED',
+        resourceType: 'User',
+        resourceId: auth.userId,
+        actorId: auth.userId,
+        outcome: 'SUCCESS',
+        requestId: meta.requestId,
+      });
+    }
+    return this.profile(auth.userId);
+  }
+
+  /**
+   * Signs out every other sign-in session and ends open shares that run on other devices
+   * (approved on screen 04). The share on this browser's own device, if any, continues.
+   */
+  async signOutOthers(
+    auth: AuthContext,
+    deviceCookie: string | undefined,
+    meta: RequestMeta,
+  ): Promise<{ signedOut: number; sharesEnded: number }> {
+    const others = await this.prisma.refreshSession.findMany({
+      where: { userId: auth.userId, revokedAt: null, familyId: { not: auth.familyId } },
+      distinct: ['familyId'],
+      select: { familyId: true },
+    });
+    await this.prisma.refreshSession.updateMany({
+      where: { userId: auth.userId, revokedAt: null, familyId: { not: auth.familyId } },
+      data: { revokedAt: new Date() },
+    });
+    const thisDevice = await this.devices.verify(deviceCookie, auth.userId);
+    const sharesEnded = await this.lifecycle.endMany(
+      {
+        ownerId: auth.userId,
+        ...(thisDevice ? { deviceId: { not: thisDevice.deviceId } } : {}),
+      },
+      'OWNER_STOPPED',
+      { actorId: auth.userId, requestId: meta.requestId },
+    );
+    await this.audit.record({
+      action: 'AUTH_SIGN_OUT_OTHERS',
+      resourceType: 'RefreshSession',
+      actorId: auth.userId,
+      outcome: 'SUCCESS',
+      requestId: meta.requestId,
+    });
+    return { signedOut: others.length, sharesEnded };
+  }
+
+  async changePassword(
+    auth: AuthContext,
+    currentPassword: string,
+    newPassword: string,
+    deviceCookie: string | undefined,
+    meta: RequestMeta,
+  ): Promise<{ signedOut: number; sharesEnded: number }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { passwordHash: true },
+    });
+    if (!user?.passwordHash) {
+      throw new AppHttpException(
+        HttpStatus.BAD_REQUEST,
+        ERROR_CODES.VALIDATION_FAILED,
+        'This account signs in with Google and has no password to change',
+      );
+    }
+    if (!(await this.passwords.verify(user.passwordHash, currentPassword))) {
+      await this.audit.record({
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        resourceType: 'User',
+        resourceId: auth.userId,
+        actorId: auth.userId,
+        outcome: 'FAILURE',
+        requestId: meta.requestId,
+      });
+      throw this.reauthRequired('Current password is incorrect');
+    }
+    await this.prisma.user.update({
+      where: { id: auth.userId },
+      data: { passwordHash: await this.passwords.hash(newPassword) },
+    });
+    await this.audit.record({
+      action: 'ACCOUNT_PASSWORD_CHANGED',
+      resourceType: 'User',
+      resourceId: auth.userId,
+      actorId: auth.userId,
+      outcome: 'SUCCESS',
+      requestId: meta.requestId,
+    });
+    return this.signOutOthers(auth, deviceCookie, meta);
+  }
 
   async profile(userId: string): Promise<UserProfileDto> {
     const profile = await loadProfile(this.prisma, userId);

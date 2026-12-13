@@ -9,6 +9,13 @@ import { AppHttpException } from '../common/app-http.exception.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Daily usage counts are kept 35 days: enough for the 30-day admin period plus a margin. */
+export const USAGE_RETENTION_DAYS = 35;
+
+/** Midnight UTC of the given instant (the Accra calendar day). */
+export function utcDay(at: Date): Date {
+  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+}
 
 export interface LookupHistoryEntry {
   kind: 'LOOKUP' | 'SCAM_CHECK';
@@ -34,6 +41,32 @@ export class LookupHistoryService {
   async purgeExpired(now = new Date()): Promise<number> {
     const result = await this.prisma.lookupHistory.deleteMany({
       where: { createdAt: { lt: this.cutoff(now) } },
+    });
+    return result.count;
+  }
+
+  /**
+   * Counts one completed lookup or scam check for the day (Africa/Accra is UTC+0). Counts only:
+   * which number was checked is never stored here. Kept for USAGE_RETENTION_DAYS.
+   */
+  async countUsage(
+    userId: string,
+    kind: LookupHistoryEntry['kind'],
+    now = new Date(),
+  ): Promise<void> {
+    const day = utcDay(now);
+    const field = kind === 'LOOKUP' ? 'lookups' : 'scamChecks';
+    await this.prisma.lookupDailyCount.upsert({
+      where: { userId_day: { userId, day } },
+      create: { userId, day, [field]: 1 },
+      update: { [field]: { increment: 1 } },
+    });
+  }
+
+  async purgeUsage(now = new Date()): Promise<number> {
+    const cutoff = new Date(utcDay(now).getTime() - USAGE_RETENTION_DAYS * DAY_MS);
+    const result = await this.prisma.lookupDailyCount.deleteMany({
+      where: { day: { lt: cutoff } },
     });
     return result.count;
   }

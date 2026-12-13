@@ -74,7 +74,10 @@ export class AuthService {
       outcome: 'SUCCESS',
       requestId: meta.requestId,
     });
-    return { profile: await this.requireProfile(userId), session: await this.issueSession(userId) };
+    return {
+      profile: await this.requireProfile(userId),
+      session: await this.issueSession(userId, meta),
+    };
   }
 
   async login(dto: LoginDto, meta: RequestMeta): Promise<SignedIn> {
@@ -90,7 +93,9 @@ export class AuthService {
       await this.audit.record({
         action: 'AUTH_LOGIN',
         resourceType: 'User',
-        actorId: user?.id ?? null,
+        // No actor on a failed sign-in, so the audit log never reveals which emails have
+        // accounts (approved on screen 22).
+        actorId: null,
         outcome: 'FAILURE',
         requestId: meta.requestId,
       });
@@ -121,7 +126,7 @@ export class AuthService {
     });
     return {
       profile: await this.requireProfile(user.id),
-      session: await this.issueSession(user.id),
+      session: await this.issueSession(user.id, meta),
     };
   }
 
@@ -194,8 +199,8 @@ export class AuthService {
     }
   }
 
-  async issueSession(userId: string): Promise<IssuedSession> {
-    const refresh = await this.sessions.issue(userId);
+  async issueSession(userId: string, meta: RequestMeta): Promise<IssuedSession> {
+    const refresh = await this.sessions.issue(userId, coarseUserAgentLabel(meta.userAgent));
     const access = await this.tokens.signAccess({ userId, familyId: refresh.familyId });
     return {
       accessToken: access.token,

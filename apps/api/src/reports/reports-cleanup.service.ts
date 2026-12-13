@@ -5,13 +5,16 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
+import { JobStatusService } from '../common/job-status.service.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
+import { LookupHistoryService } from '../numbers/lookup-history.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { ReportsService } from './reports.service.js';
 
 export interface ReportsCleanupResult {
   purgedReportTexts: number;
   purgedNotifications: number;
+  purgedUsageDays: number;
 }
 
 /**
@@ -27,8 +30,10 @@ export class ReportsCleanupService implements OnApplicationBootstrap, OnModuleDe
 
   constructor(
     private readonly reports: ReportsService,
+    private readonly history: LookupHistoryService,
     private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly jobs: JobStatusService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -54,10 +59,13 @@ export class ReportsCleanupService implements OnApplicationBootstrap, OnModuleDe
     }
     this.running = true;
     try {
-      return {
+      const result: ReportsCleanupResult = {
         purgedReportTexts: await this.reports.purgeRejectedText(now),
         purgedNotifications: await this.notifications.purgeExpired(now),
+        purgedUsageDays: await this.history.purgeUsage(now),
       };
+      this.jobs.markCleanup(now);
+      return result;
     } catch (error: unknown) {
       const name = error instanceof Error ? error.name : 'UNKNOWN';
       this.logger.warn(`Reports cleanup failed (${name})`);

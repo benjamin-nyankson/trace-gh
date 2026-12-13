@@ -213,8 +213,8 @@ background tracking.
 
 Only the owner and the accepted viewer can read a session. Other accounts, including admins,
 get 404. The browser helpers are in `apps/web/src/lib/sharing/`. They use `watchPosition` with
-a 10-second upload throttle and stop on permission denial, session end or `stop()`. The screens
-that use them are built in Phase 10.
+a 10-second upload throttle and stop on permission denial, session end or `stop()`. The
+screens are `/live`, `/live/share`, `/invitations/:id` and `/history`.
 
 ## Device recovery (Phase 7)
 
@@ -297,8 +297,33 @@ Everything is fictional: no real towers, places, coordinates, networks or phone 
   no network or telecom calls, and its tables reference only the scenario owner.
 - **Labelled:** every response carries `synthetic: true` and the `SYNTHETIC SIMULATION`
   watermark; the lab view has a striped banner, a SIMULATION watermark and a SYNTHETIC tag.
-  Reference view: `/design-system/lab` (runs locally, no API calls). The signed-in lab screen
-  is built in Phase 10.
+  Signed-in screen: `/lab`. Reference view: `/design-system/lab` (runs locally, no API calls).
+
+## Web app screens (Phase 10)
+
+Every approved screen is built in `apps/web/src/app`, against the real API through the
+`/api/v1` proxy. Server data uses TanStack Query (keys under `private`, cleared on sign-out);
+Zustand holds UI state only.
+
+| Area | Routes |
+|---|---|
+| Public | `/` (landing), `/login`, `/register`, `/recover` |
+| Signed in | `/overview`, `/lookup`, `/fraud`, `/reports`, `/reports/new`, `/notifications`, `/devices`, `/devices/:id/lost`, `/live`, `/live/share`, `/invitations/:id`, `/history`, `/lab`, `/settings` |
+| Moderators and admins | `/admin/moderation` |
+| Admins | `/admin` (overview), `/admin/audit` |
+
+- **Real figures only:** `GET /v1/dashboard` returns the signed-in user's own counts plus
+  platform-wide moderated categories (a category is hidden until 10 different reporters have an
+  approved report in it); `GET /v1/admin/overview` returns platform totals (counts only). Daily usage is stored as counts per user and day
+  (`lookup_daily_counts`), never which numbers were checked.
+- **Settings:** `PATCH /v1/me` (display name and preferences), `POST /v1/me/password` (signs out
+  other sessions), `GET/DELETE /v1/me/sessions`, `POST /v1/me/sessions/sign-out-others`.
+- **Trails:** `GET /v1/sessions/trails` lists your own kept trails; `DELETE
+  /v1/sessions/:id/history` deletes one after the session ends.
+- **Audit:** `GET /v1/admin/audit` takes `action`, `outcome`, `from` and `to` filters and returns
+  a masked actor. Role refusals are logged as `ACCESS_DENIED`.
+- **Browser tests:** `apps/web/e2e/screens.spec.ts` loads each signed-in screen against a typed
+  synthetic API stub (`e2e/api-stub.ts`) at 1440 and 390px in both themes, with an axe scan.
 
 ## Security notes
 

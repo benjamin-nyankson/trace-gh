@@ -14,18 +14,18 @@ export default function NotFound(): ReactNode {
           title="We couldn't find that page"
           actions={
             <>
-              <Link href="/" className={buttonVariants({ variant: 'primary' })}>
-                Go to home page
+              <Link href="/overview" className={buttonVariants({ variant: 'primary' })}>
+                Go to Overview
               </Link>
-              <Link href="/design-system" className={buttonVariants()}>
-                Design system
+              <Link href="/" className={buttonVariants()}>
+                Home page
               </Link>
             </>
           }
         >
           <p>
-            The link may be wrong, or the page may not exist yet. Ended shares, expired invitations
-            and deleted reports also lead here.
+            The link may be wrong, or the page may have moved. Ended shares, expired invitations and
+            deleted reports also lead here.
           </p>
         </EmptyState>
       </div>

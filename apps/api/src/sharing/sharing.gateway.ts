@@ -73,6 +73,7 @@ export class SharingGateway implements OnGatewayInit, SharingEventSink {
 
   @WebSocketServer()
   private namespace!: Namespace;
+  private initialised = false;
 
   constructor(
     private readonly sessions: SessionsService,
@@ -83,8 +84,14 @@ export class SharingGateway implements OnGatewayInit, SharingEventSink {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /** True once the Socket.IO namespace is initialised (admin system health). */
+  get ready(): boolean {
+    return this.initialised;
+  }
+
   afterInit(namespace: Namespace): void {
     this.namespace = namespace;
+    this.initialised = true;
     namespace.use((socket, next) => {
       this.authenticate(socket).then(
         (auth) => {

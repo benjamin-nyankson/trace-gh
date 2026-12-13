@@ -174,3 +174,15 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Lost-device export: only the generated document prints ("Save as PDF" in the print dialog). */
+@media print {
+  body:has(.print-root) > :not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    display: block !important;
+    color: #000;
+    background: #fff;
+  }
+}

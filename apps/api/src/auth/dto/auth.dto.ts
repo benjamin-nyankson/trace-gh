@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ACCOUNT_LIMITS, ROLES, type Role } from '@tracegh/constants';
-import type { ApiSuccess, CsrfTokenDto, UserProfileDto } from '@tracegh/types';
+import type { ApiSuccess, CsrfTokenDto, UserPreferencesDto, UserProfileDto } from '@tracegh/types';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 
@@ -44,6 +44,20 @@ export class LoginDto {
   password!: string;
 }
 
+export class UserPreferences implements UserPreferencesDto {
+  @ApiProperty({ example: false, description: 'New shares start as "Live + history".' })
+  historyByDefault!: boolean;
+
+  @ApiProperty({ example: false, description: 'Lookups start with "Save to history" ticked.' })
+  saveLookupsByDefault!: boolean;
+
+  @ApiProperty({ example: true, description: 'Notify when a report or dispute is reviewed.' })
+  notifyReviews!: boolean;
+
+  @ApiProperty({ example: true, description: 'Notify about invitations, declines and ends.' })
+  notifySharing!: boolean;
+}
+
 export class UserProfile implements UserProfileDto {
   @ApiProperty({ format: 'uuid', example: '0b7e6f9a-3c1d-4e2b-9f8a-6d5c4b3a2910' })
   id!: string;
@@ -68,6 +82,9 @@ export class UserProfile implements UserProfileDto {
 
   @ApiProperty({ type: [String], example: [] })
   linkedProviders!: string[];
+
+  @ApiProperty({ type: UserPreferences })
+  preferences!: UserPreferences;
 }
 
 export class UserProfileResponse implements ApiSuccess<UserProfileDto> {

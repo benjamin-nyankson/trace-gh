@@ -92,6 +92,12 @@ model User {
   verifiedAt   DateTime?  @db.Timestamptz(3)
   createdAt    DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+  /// Privacy defaults (screen 18): both start off.
+  historyByDefault     Boolean @default(false)
+  saveLookupsByDefault Boolean @default(false)
+  /// In-app notification preferences; sign-in alerts are always on.
+  notifyReviews        Boolean @default(true)
+  notifySharing        Boolean @default(true)
 
   oauthIdentities     OAuthIdentity[]
   refreshSessions     RefreshSession[]
@@ -105,6 +111,7 @@ model User {
   moderatedDisputes   ReportDispute[]      @relation("DisputeModerator")
   lostDeviceReports   LostDeviceReport[]
   lookupHistory       LookupHistory[]
+  lookupDailyCounts   LookupDailyCount[]
   auditLogs           AuditLog[]
   simulationScenarios SimulationScenario[]
   notifications       Notification[]
@@ -135,6 +142,8 @@ model RefreshSession {
   tokenHash String    @unique
   /// All rotations of one sign-in share a family; reuse of a rotated token revokes it.
   familyId  String    @db.Uuid
+  /// Coarse browser and OS ("Chrome on Windows") from the user agent; never IP or location.
+  platformLabel String?
   expiresAt DateTime  @db.Timestamptz(3)
   revokedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
@@ -198,6 +207,22 @@ model LookupHistory {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("lookup_history")
+}
+
+/// Daily usage counts per account: numbers only, never which numbers were checked. Gives the
+/// owner their own 7-day figure and admins platform totals. Kept 35 days.
+model LookupDailyCount {
+  userId     String   @db.Uuid
+  /// Calendar day in Africa/Accra (UTC+0, no daylight saving).
+  day        DateTime @db.Date
+  lookups    Int      @default(0)
+  scamChecks Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("lookup_daily_counts")
 }
 
 // ---------------------------------------------------------------- Devices & consent-based sharing

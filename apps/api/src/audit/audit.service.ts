@@ -1,5 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { ERROR_CODES } from '@tracegh/constants';
 import type { AuditEventDto, CursorPageMeta } from '@tracegh/types';
+import { AppHttpException } from '../common/app-http.exception.js';
 import type { AuditOutcome, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -46,22 +48,50 @@ export class AuditService {
 
   async list(
     limit: number,
+    filters: AuditFilters = {},
     cursor?: string,
   ): Promise<{ items: AuditEventDto[]; meta: CursorPageMeta }> {
+    const where: Prisma.AuditLogWhereInput = {
+      ...(filters.action ? { action: filters.action } : {}),
+      ...(filters.outcome ? { outcome: filters.outcome } : {}),
+      ...(filters.from || filters.to
+        ? {
+            createdAt: {
+              ...(filters.from ? { gte: filters.from } : {}),
+              ...(filters.to ? { lt: filters.to } : {}),
+            },
+          }
+        : {}),
+    };
+    if (cursor) {
+      // The cursor must belong to the same filtered list; otherwise start again (400).
+      const inList = await this.prisma.auditLog.count({ where: { ...where, id: cursor } });
+      if (inList === 0) {
+        throw new AppHttpException(
+          HttpStatus.BAD_REQUEST,
+          ERROR_CODES.VALIDATION_FAILED,
+          'Invalid cursor',
+        );
+      }
+    }
     const rows = await this.prisma.auditLog.findMany({
+      where,
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: { actor: { select: { role: true } } },
     });
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     return {
       items: page.map((row) => ({
         id: row.id,
-        actorId: row.actorId,
+        actorRef: maskActorId(row.actorId),
+        actorRole: row.actor?.role ?? null,
         action: row.action,
         resourceType: row.resourceType,
-        resourceId: row.resourceId,
+        // A User resource ID is an account ID: masked like the actor, never shown in full.
+        resourceId: row.resourceType === 'User' ? maskActorId(row.resourceId) : row.resourceId,
         outcome: row.outcome,
         requestId: row.requestId,
         createdAt: row.createdAt.toISOString(),
@@ -69,4 +99,26 @@ export class AuditService {
       meta: { nextCursor: rows.length > limit && last ? last.id : null, limit },
     };
   }
+
+  /** Distinct action codes, for the filter list. */
+  async actions(): Promise<string[]> {
+    const rows = await this.prisma.auditLog.findMany({
+      distinct: ['action'],
+      select: { action: true },
+      orderBy: { action: 'asc' },
+    });
+    return rows.map((row) => row.action);
+  }
+}
+
+export interface AuditFilters {
+  action?: string | undefined;
+  outcome?: AuditOutcome | undefined;
+  from?: Date | undefined;
+  to?: Date | undefined;
+}
+
+/** Short reference for an actor (`usr_…3f9a`): enough to follow one account, not its full ID. */
+export function maskActorId(id: string | null): string | null {
+  return id ? `usr_…${id.replaceAll('-', '').slice(-4)}` : null;
 }

@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 9 COMPLETE (synthetic telecom lab built and verified 2026-12-13). Waiting for the owner's approval before Phase 10.
+Status: Phase 10 COMPLETE (all approved screens built against the real API and verified 2026-12-13). Waiting for the owner's approval before Phase 11.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -12,8 +12,8 @@ Status: Phase 9 COMPLETE (synthetic telecom lab built and verified 2026-12-13). 
 | 6 Sharing | COMPLETE | format/lint/typecheck/test/build pass; 174 unit/e2e tests (validators 41, web 59, API 71, constants 3) + 86 integration tests (29 new sharing) + 35 Playwright tests pass; clean-DB migration pass; frozen-lockfile install pass; live two-account smoke through the web proxy pass | Approved via "phase 7" (2026-12-13) |
 | 7 Device recovery | COMPLETE | format/lint/typecheck/test/build pass; 179 unit/e2e tests (validators 43, web 59, API 74, constants 3) + 103 integration tests (16 new device recovery, 1 new schema) + 35 Playwright tests pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 8" (2026-12-13) |
 | 8 Fraud intelligence | COMPLETE | format/lint/typecheck/test/build pass; 188 unit/e2e tests (validators 45, web 59, API 81, constants 3) + 121 integration tests (16 new fraud, 2 new schema) + 35 Playwright tests pass; clean-DB migration, legacy-data migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 9" (2026-12-13) |
-| 9 Synthetic lab | COMPLETE | format/lint/typecheck/test/build pass; 200 unit tests (validators 53, web 63, API 81, constants 3) + 132 integration tests (11 new lab) + 40 Playwright tests (5 new lab) pass; clean-DB migration, legacy-row migration and schema-drift checks pass; frozen-lockfile install pass | Pending |
-| 10 Dashboard | NOT_STARTED | Not run | Pending |
+| 9 Synthetic lab | COMPLETE | format/lint/typecheck/test/build pass; 200 unit tests (validators 53, web 63, API 81, constants 3) + 132 integration tests (11 new lab) + 40 Playwright tests (5 new lab) pass; clean-DB migration, legacy-row migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 10" (2026-12-13) |
+| 10 Dashboard | COMPLETE | format/lint/typecheck/test/build pass; 210 unit tests (validators 53, web 72, API 82, constants 3) + 143 integration tests (9 new dashboard, 2 new trails) + 100 Playwright tests (60 new: 14 signed-in screens at 1440/390 in both themes with axe, plus 4 journeys) pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Pending |
 | 11 Security/privacy | NOT_STARTED | Not run | Pending |
 | 12 Release | NOT_STARTED | Not run | Pending |
 
@@ -739,10 +739,96 @@ IMPLEMENTATION.md: "Build isolated seeded scenarios, fictional devices/towers, c
 - Carried over: email delivery (blocks reporting, disputes and sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
 
 ### User approval (actual message/date)
-Pending.
+"phase 10" (2026-12-13).
 
 ### Next eligible phase
 Phase 10, Dashboard/reporting, only after you approve Phase 9.
+
+---
+
+## Phase 10 record
+
+### Phase / status / date
+Phase 10, Dashboard/reporting. COMPLETE, 2026-12-13. Waiting for owner approval.
+
+### Scope and acceptance criteria
+IMPLEMENTATION.md: "Integrate approved design across screens, scoped metrics, charts, filters, accessible tables, safe exports and alerts. Acceptance: actual API metrics, no invented production stats, loading/empty/error states, mobile layout, visual regression against approved exports."
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Approved design integrated across screens | PASS | All 23 approved screens are built: landing, sign-in, register, recover (01-04), Overview (05), Phone Lookup (06-07), Live Tracking (08), Share location (09), Invitation (10), Location history (11), Devices (12), Lost device (13), Scam checker (14), Submit report (15), My reports (16), Notifications (17), Settings (18), Telecom Lab (19), Admin overview (20), Moderation (21), Audit logs (22), system states (23: 404, 403, offline, error panels). |
+| Actual API metrics, no invented stats | PASS | Overview reads `GET /v1/dashboard` (the user's own counts; platform categories hidden until 10 different reporters); Admin overview reads `GET /v1/admin/overview` (counts only). Usage per day comes from `lookup_daily_counts` (counts per user and day, no numbers). Integration tests check every figure against seeded rows, and that other users' data never appears (`dashboard.integration-spec.ts`, 9 tests). Where the API has no figure, the screen says so instead of showing a number (lookup allowance shows the proposed limits only). |
+| Scoped metrics, filters, accessible tables | PASS | Query keys include scope and filters (`private`, cleared on sign-out). Audit logs: action, outcome and date filters with removable chips; tables have captions and become cards on phones; charts have screen-reader tables. |
+| Safe exports and alerts | PASS | Account export downloads only after re-entering the password; lost-device export includes location only when chosen and prints from the browser. Notifications carry no locations, numbers or emails (unit test over every payload type). |
+| Loading, empty and error states | PASS | Every screen has skeletons, empty states and retryable error panels; 403 shows Forbidden with the request ID; offline disables actions and the sharing bar's Stop button. |
+| Mobile layout | PASS | Playwright loads all 14 signed-in screens at 390px and 1440px in both themes: no horizontal overflow, axe WCAG scan clean. |
+| Visual regression against approved exports | PASS (manual) | Screenshots of each screen (`apps/web/test-results/screens/`) compared side by side with the approved designs; layout, colours and component hierarchy match. Fixes from the comparison are listed below. |
+
+### Changed files
+- API new: `apps/api/src/dashboard/` (controller, service, DTOs), `apps/api/src/admin/admin-overview.controller.ts` and `.service.ts`, `apps/api/src/common/job-status.service.ts`, `apps/api/prisma/migrations/20261215090000_dashboard/`, `apps/api/test/dashboard.integration-spec.ts`.
+- API changed: `schema.prisma`, `app.module.ts`, admin audit controller and module (filters, actions list, masked actor), `audit.service.ts`, auth controller/service/DTOs and `refresh-session.service.ts` (session platform label), `roles.guard.ts` (`ACCESS_DENIED` audit), `profile.ts`, `common/user-agent.ts` (re-exports the shared helper), notifications service (preferences), numbers and lookup-history services (daily counts), reports and cleanup services, sharing controller/service/DTOs/gateway/cleanup (trail list, trail deletion), users `me` controller/service/DTOs (profile update, password change, sessions), `reports.spec.ts`, `sharing.integration-spec.ts` (2 new tests).
+- Shared: `packages/types/src/index.ts` (dashboard, admin overview, preferences, trail and audit page types), `packages/validators/src/index.ts` and new `user-agent.ts`.
+- Web new: `src/app/(app)/` (every signed-in screen), `src/app/(auth)/` (sign-in, register, recover), `src/components/` (auth, charts, fraud, landing, notifications, numbers, sharing, states, providers, app frame, sharing legend), `src/lib/api/`, `src/lib/auth/`, `src/lib/format.ts`, `src/lib/devices.ts`, `src/lib/queries.ts`, `src/lib/use-now.ts`, sharing hooks, `src/lib/phase10-helpers.test.ts`, `e2e/api-stub.ts`, `e2e/screens.spec.ts`.
+- Web changed: `package.json` (TanStack Query 5.108.5, react-hook-form 7.93.0, @hookform/resolvers 7.0.12, zod 4.6.7, Recharts 3.11.3, react-is 19.3.1; all free and open source, exact versions, each released more than 7 days ago), `globals.css` (print rule), `layout.tsx`, `page.tsx` (landing), `not-found.tsx` (links to Overview and the home page instead of the design system), map adapter and component, page header, sidebar, button, card, theme (System option) and their tests, `ui-store.ts`.
+- `pnpm-lock.yaml`, `README.md`, `PROGRESS.md`.
+
+### Migrations
+`20261215090000_dashboard`: additive only. Adds four preference columns to `users` (privacy ones default off, notification ones default on), `platformLabel` to `refresh_sessions`, and the `lookup_daily_counts` table (user, day, lookup and scam-check counts; non-negative CHECK; cascades with the user). Checked on fresh databases in every integration run, and with `prisma migrate deploy` + `prisma migrate diff` on a scratch database: empty diff. Scratch database dropped.
+
+### Commands executed and exit codes (repository root, 2026-12-13)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | 0 | |
+| `pnpm format:check` | 0 | After formatting 4 files, then 1 more after a lint autofix |
+| `pnpm lint` | 0 | After fixing 1 error in the test stub (`type` → `interface`) |
+| `pnpm typecheck` | 0 | |
+| `pnpm test` | 0 | constants 3, validators 53, web 72 (7 new, plus theme tests updated), API 82 |
+| `pnpm build` | 0 | All routes build; the build also type-checks the test stubs |
+| Integration (`vitest.integration.config.ts`, disposable PostgreSQL 18) | 0 | 143/143 in 76 s (11 new) |
+| `playwright test` (web, built app) | 0 | 100/100 in 2.6 min (60 new) |
+| `prisma migrate deploy` + `prisma migrate diff` (scratch DB) | 0 | Empty diff |
+
+### Test results and manual verification
+- The new browser tests found real problems, all fixed before the final run:
+  - The sidebar logo link's label ("TraceGH overview") didn't contain its visible text; it now reads its visible text plus "go to Overview".
+  - The active sidebar item was 4.09:1 contrast in the light theme; its tint is lighter in that theme only (now above 4.5:1). Earlier tests missed it because the reference page has no active item.
+  - Recharts made the decorative charts keyboard-focusable inside `aria-hidden`; their keyboard layer is off (the screen-reader tables carry the data).
+  - The Overview was 332px too wide on phones: grids without a column template grew to their widest content. They now use a single shrinkable column below the breakpoint (Admin overview too).
+- From the visual comparison: the donut legend wrapped word by word in narrow cards (it now stacks by card width); daily lookups were drawn as a smoothed wave (now straight segments, so the chart doesn't suggest values between days); card header buttons squeezed titles on phones (they now wrap under the title).
+- Stub data is synthetic (example.com addresses, masked numbers, no coordinates) and typed with the shared DTOs.
+
+### Skipped checks and reasons
+- GitHub CI: no remote.
+- Browser tests use a stubbed API, not the live API. The API side of every screen is covered by the integration tests; a live two-account smoke test through the web proxy was last run in Phase 6.
+- Real phone GPS and printing to a real printer: no device setup; covered by unit tests and the print stylesheet.
+- Pixel-diff visual regression: the approved designs are HTML mock-ups with different sample data, so the comparison was done by eye from screenshots.
+
+### Security/privacy checks
+- No console logging in the web app; no coordinates in URLs or query keys; only the theme is stored in the browser; no service worker.
+- Phone numbers stay in memory: "Report this number" passes the number through UI state, never the URL (browser test checks the URL).
+- Admin role doesn't open private data: admin overview is counts only; audit logs show a masked actor; location trails are owner-only (trail list and deletion return 404 to others, tested).
+- Role refusals on admin and moderation routes are audited as `ACCESS_DENIED`.
+
+### Decisions and deviations (for owner review)
+1. **New API endpoints for approved designs:** `GET /v1/dashboard`, `GET /v1/admin/overview`, audit filters and actions list, `PATCH /v1/me`, `POST /v1/me/password`, `POST /v1/me/sessions/sign-out-others`, `GET /v1/sessions/trails` and `DELETE /v1/sessions/:id/history` (owner only, after the session ends).
+2. **Daily usage counts:** a new table stores lookup and scam-check counts per user and day, so the dashboards show real figures without keeping which numbers were checked.
+3. **Lookup allowance** shows the proposed limits only; the API doesn't expose how much of the allowance is used.
+4. **Share flow:** no separate "keep trail" switch after sharing; the scope choice at the start decides it (7 days when kept).
+5. **Lost-device PDF** is made with the browser's print dialog ("Save as PDF").
+6. **Account recovery and email verification** screens say they aren't available in this demo, because email delivery is still undecided.
+7. **Device and session labels** use a coarse browser and OS label from a shared helper, moved to `@tracegh/validators` so the web and API use the same code.
+8. **Theme "System" option** follows the device setting, as approved on screen 18.
+9. **Landing page** has no privacy or terms links yet; those documents don't exist (Phase 12).
+10. **Last cleanup time** on Admin overview is kept in memory, so it resets when the API restarts.
+
+### Blockers / decisions requiring approval
+- Carried over: email delivery (blocks reporting, disputes and sharing for password accounts, and the recovery and verification screens); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
+
+### User approval (actual message/date)
+Pending.
+
+### Next eligible phase
+Phase 11, Security/privacy, only after you approve Phase 10.
 
 ---
 

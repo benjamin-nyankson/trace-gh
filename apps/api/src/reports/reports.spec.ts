@@ -59,9 +59,40 @@ describe('accraMonth', () => {
 });
 
 describe('NotificationsService.notify', () => {
+  it('honours notification preferences, but sign-in alerts are always sent', async () => {
+    const created: { data: { type: string } }[] = [];
+    const tx = {
+      user: {
+        findUnique: () => Promise.resolve({ notifyReviews: false, notifySharing: false }),
+      },
+      notification: {
+        create: (args: { data: { type: string } }) => {
+          created.push(args);
+          return Promise.resolve();
+        },
+      },
+    };
+    const service = new NotificationsService(tx as never);
+    await service.notify('u1', { type: 'SHARE_DECLINED', sessionId: 's1' }, tx as never);
+    await service.notify(
+      'u1',
+      { type: 'REPORT_REVIEWED', reportId: 'r1', reference: 'RPT-1', decision: 'APPROVE' },
+      tx as never,
+    );
+    await service.notify(
+      'u1',
+      { type: 'NEW_SIGN_IN', platformLabel: null, method: 'GOOGLE' },
+      tx as never,
+    );
+    expect(created.map((c) => c.data.type)).toEqual(['NEW_SIGN_IN']);
+  });
+
   it('refuses payload keys that could carry a location, number or email', async () => {
     const created: unknown[] = [];
     const tx = {
+      user: {
+        findUnique: () => Promise.resolve({ notifyReviews: true, notifySharing: true }),
+      },
       notification: {
         create: (args: unknown) => {
           created.push(args);

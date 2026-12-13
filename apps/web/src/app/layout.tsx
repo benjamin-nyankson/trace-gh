@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { APP_NAME } from '@tracegh/constants';
+import { Providers } from '@/components/providers';
 import { DEFAULT_THEME, THEME_INIT_SCRIPT } from '@/lib/theme';
 import '@fontsource-variable/inter';
 import './globals.css';
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

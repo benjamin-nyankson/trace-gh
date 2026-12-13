@@ -8,6 +8,7 @@ import {
   SHARING_POLICY_VERSION,
 } from '@tracegh/constants';
 import type {
+  TrailSummaryDto,
   CursorPageMeta,
   LocationPointDto,
   SessionLocationDto,
@@ -507,6 +508,37 @@ export class SessionsService {
     return result;
   }
 
+  /** The caller's own sessions started within the retention window, with kept-point counts. */
+  async trails(auth: AuthContext): Promise<TrailSummaryDto[]> {
+    const cutoff = this.lifecycle.retentionCutoff();
+    const rows = await this.prisma.trackingSession.findMany({
+      where: { ownerId: auth.userId, createdAt: { gte: cutoff } },
+      include: SESSION_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    const stats = await this.prisma.locationPoint.groupBy({
+      by: ['sessionId'],
+      where: { sessionId: { in: rows.map((r) => r.id) }, capturedAt: { gte: cutoff } },
+      _count: { _all: true },
+      _min: { capturedAt: true },
+      _max: { capturedAt: true },
+    });
+    const bySession = new Map(stats.map((s) => [s.sessionId, s]));
+    const retentionMs = Date.now() - cutoff.getTime();
+    return rows.map((row) => {
+      const stat = bySession.get(row.id);
+      const last = stat?._max.capturedAt ?? null;
+      return {
+        session: this.toDto(row, 'OWNER'),
+        pointCount: stat?._count._all ?? 0,
+        firstPointAt: stat?._min.capturedAt?.toISOString() ?? null,
+        lastPointAt: last?.toISOString() ?? null,
+        keptUntil: last ? new Date(last.getTime() + retentionMs).toISOString() : null,
+      };
+    });
+  }
+
   async get(auth: AuthContext, sessionId: string, meta: RequestMeta): Promise<SharingSessionDto> {
     const { session, role } = await this.loadForParticipant(sessionId, auth.userId, meta.requestId);
     return this.toDto(session, role);
@@ -540,6 +572,38 @@ export class SessionsService {
    * Opt-in trail. The owner can read their own trail until retention removes it; a viewer
    * only while the session is active. Without history consent there is no trail.
    */
+  /**
+   * Owner deletes the kept trail of a session that has ended. Points are removed for good;
+   * open sessions are refused so a viewer's live view never changes under them.
+   */
+  async deleteHistory(
+    auth: AuthContext,
+    sessionId: string,
+    meta: RequestMeta,
+  ): Promise<{ deleted: number }> {
+    const { session, role } = await this.loadForParticipant(sessionId, auth.userId, meta.requestId);
+    if (role !== 'OWNER') {
+      throw new AppHttpException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'Session not found');
+    }
+    if (session.status === 'PENDING' || session.status === 'ACTIVE') {
+      throw new AppHttpException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'Stop the session before deleting its trail',
+      );
+    }
+    const { count } = await this.prisma.locationPoint.deleteMany({ where: { sessionId } });
+    await this.audit.record({
+      action: 'LOCATION_HISTORY_DELETED',
+      resourceType: 'TrackingSession',
+      resourceId: sessionId,
+      actorId: auth.userId,
+      outcome: 'SUCCESS',
+      requestId: meta.requestId,
+    });
+    return { deleted: count };
+  }
+
   async history(
     auth: AuthContext,
     sessionId: string,

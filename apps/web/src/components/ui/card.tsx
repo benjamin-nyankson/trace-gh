@@ -25,8 +25,9 @@ export function CardHeader({
 }): ReactNode {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
-    <header className={cn('mb-3 flex items-start gap-3', className)}>
-      <div className="min-w-0 flex-1">
+    // Wraps: when title and actions don't both fit, the actions move under the title.
+    <header className={cn('mb-3 flex flex-wrap items-start gap-x-3 gap-y-2', className)}>
+      <div className="min-w-[12rem] flex-1">
         <Heading className="text-md font-semibold">{title}</Heading>
         {description ? <p className="text-sm text-muted">{description}</p> : null}
       </div>

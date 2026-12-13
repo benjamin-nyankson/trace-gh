@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ACCOUNT_DELETION_CONFIRMATION, ACCOUNT_LIMITS } from '@tracegh/constants';
 import type { ApiSuccess, AuthSessionDto } from '@tracegh/types';
-import { Equals, IsOptional, IsString, Length } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { Equals, IsBoolean, IsOptional, IsString, Length, Matches } from 'class-validator';
 
 /** Password confirmation for sensitive actions; omitted for OAuth-only accounts. */
 export class ReauthenticateDto {
@@ -38,6 +39,9 @@ export class AuthSession implements AuthSessionDto {
 
   @ApiProperty({ example: true })
   current!: boolean;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Chrome on Windows' })
+  platformLabel!: string | null;
 }
 
 export class AuthSessionListResponse implements ApiSuccess<AuthSessionDto[]> {
@@ -57,4 +61,52 @@ export class AccountExportResponse {
     },
   })
   data!: Record<string, unknown>;
+}
+
+/** `PATCH /v1/me`: display name and preferences. Email can't be changed in this version. */
+export class UpdateProfileDto {
+  @ApiPropertyOptional({ example: 'Ama Mensah', maxLength: ACCOUNT_LIMITS.displayNameMaxLength })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, ACCOUNT_LIMITS.displayNameMaxLength)
+  @Matches(/\S/)
+  displayName?: string;
+
+  @ApiPropertyOptional({ example: false }) @IsOptional() @IsBoolean() historyByDefault?: boolean;
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  saveLookupsByDefault?: boolean;
+  @ApiPropertyOptional({ example: true }) @IsOptional() @IsBoolean() notifyReviews?: boolean;
+  @ApiPropertyOptional({ example: true }) @IsOptional() @IsBoolean() notifySharing?: boolean;
+}
+
+/** `POST /v1/me/password`: change the password of a password account. */
+export class ChangePasswordDto {
+  @ApiProperty({ format: 'password', example: 'correct horse battery staple' })
+  @IsString()
+  @Length(1, ACCOUNT_LIMITS.passwordMaxLength)
+  currentPassword!: string;
+
+  @ApiProperty({
+    format: 'password',
+    minLength: ACCOUNT_LIMITS.passwordMinLength,
+    maxLength: ACCOUNT_LIMITS.passwordMaxLength,
+    example: 'a new long passphrase',
+  })
+  @IsString()
+  @Length(ACCOUNT_LIMITS.passwordMinLength, ACCOUNT_LIMITS.passwordMaxLength)
+  newPassword!: string;
+}
+
+export class SignedOutCount {
+  @ApiProperty({ example: 2, description: 'Other sign-in sessions signed out.' })
+  signedOut!: number;
+  @ApiProperty({ example: 1, description: 'Shares ended because they ran on other devices.' })
+  sharesEnded!: number;
+}
+
+export class SignedOutCountResponse {
+  @ApiProperty({ type: SignedOutCount }) data!: SignedOutCount;
 }

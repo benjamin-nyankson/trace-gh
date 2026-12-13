@@ -715,6 +715,45 @@ describe('consent-based sharing (integration)', () => {
 
   // ---- sockets ---------------------------------------------------------------------------
 
+  describe('owner trails', () => {
+    it("lists only the owner's kept trails, with counts and no coordinates", async () => {
+      const { owner, viewer, sessionId } = await activeSession({ historyEnabled: true });
+      for (let i = 0; i < 2; i += 1) {
+        await owner.client.post(`/v1/sessions/${sessionId}/points`, point());
+      }
+      const mine = await owner.client.get('/v1/sessions/trails');
+      expect(mine.status).toBe(200);
+      const row = (mine.body.data as { session: { id: string }; pointCount: number }[]).find(
+        (t) => t.session.id === sessionId,
+      );
+      expect(row?.pointCount).toBe(2);
+      expect(JSON.stringify(mine.body)).not.toMatch(/latitude|longitude/);
+      const theirs = await viewer.client.get('/v1/sessions/trails');
+      expect(theirs.status).toBe(200);
+      expect(
+        (theirs.body.data as { session: { id: string } }[]).some((t) => t.session.id === sessionId),
+      ).toBe(false);
+    });
+
+    it('deletes a trail only for the owner, only after the session ends, and audits it', async () => {
+      const { owner, viewer, sessionId } = await activeSession({ historyEnabled: true });
+      await owner.client.post(`/v1/sessions/${sessionId}/points`, point());
+      expect((await owner.client.delete(`/v1/sessions/${sessionId}/history`)).status).toBe(409);
+      await owner.client.post(`/v1/sessions/${sessionId}/revoke`);
+      expect((await viewer.client.delete(`/v1/sessions/${sessionId}/history`)).status).toBe(404);
+      const stranger = await account();
+      expect((await stranger.client.delete(`/v1/sessions/${sessionId}/history`)).status).toBe(404);
+      const deleted = await owner.client.delete(`/v1/sessions/${sessionId}/history`);
+      expect(deleted.status).toBe(200);
+      expect(deleted.body.data.deleted).toBe(1);
+      expect(await prisma.locationPoint.count({ where: { sessionId } })).toBe(0);
+      const audit = await prisma.auditLog.findFirst({
+        where: { action: 'LOCATION_HISTORY_DELETED', resourceId: sessionId },
+      });
+      expect(audit?.outcome).toBe('SUCCESS');
+    });
+  });
+
   describe('socket streams', () => {
     const open: ClientSocket[] = [];
 

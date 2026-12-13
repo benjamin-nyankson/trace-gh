@@ -1,4 +1,4 @@
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import type { Theme } from '@/lib/theme';
 import {
   GHANA_BOUNDS,
@@ -11,14 +11,22 @@ import {
 import { loadMapLibre, type MapLibreModule } from './maplibre-loader';
 import type { RegionCollection } from './places';
 import {
+  ACCURACY_SOURCE,
+  accuracyFeatures,
   fallbackStyle,
   firstSymbolLayerId,
+  overlayLayers,
+  POINT_SOURCE,
+  pointFeatures,
   readMapColors,
   REGION_LAYER_IDS,
   REGION_SOURCE,
   regionLayers,
   roadLayerIds,
+  TRAIL_SOURCE,
+  trailFeature,
   type MapColors,
+  type MapPoint,
 } from './style';
 
 /** loading: style requested. ready: tile style shown. fallback: tiles unreachable, outlines only. */
@@ -55,10 +63,17 @@ export interface MapAdapter {
   setLayers: (layers: MapLayerState) => void;
   setRegions: (regions: RegionCollection) => void;
   setTheme: (theme: Theme) => void;
+  /** Authorised points (with accuracy circles) and an optional own trail. */
+  setOverlay: (overlay: MapOverlay) => void;
   /** Tries the tile style again after a fallback. */
   retry: () => void;
   resize: () => void;
   destroy: () => void;
+}
+
+export interface MapOverlay {
+  points: readonly MapPoint[];
+  trail: readonly [number, number][];
 }
 
 export interface MapAdapterOptions {
@@ -89,6 +104,7 @@ const NOOP_ADAPTER: MapAdapter = {
   setLayers: () => undefined,
   setRegions: () => undefined,
   setTheme: () => undefined,
+  setOverlay: () => undefined,
   retry: () => undefined,
   resize: () => undefined,
   destroy: () => undefined,
@@ -128,6 +144,7 @@ class MapLibreAdapter implements MapAdapter {
   private styleTimer: ReturnType<typeof setTimeout> | undefined;
   private tileErrors: number[] = [];
   private regions: RegionCollection | undefined;
+  private overlay: MapOverlay = { points: [], trail: [] };
   private theme: Theme;
   private layers: MapLayerState;
   private destroyed = false;
@@ -181,6 +198,11 @@ class MapLibreAdapter implements MapAdapter {
       this.addOverlays();
       this.applyLayerVisibility();
     }
+  };
+
+  setOverlay = (overlay: MapOverlay): void => {
+    this.overlay = overlay;
+    if (this.styleReady) this.addPointOverlay();
   };
 
   setTheme = (theme: Theme): void => {
@@ -237,6 +259,7 @@ class MapLibreAdapter implements MapAdapter {
     clearTimeout(this.styleTimer);
     this.styleReady = true;
     this.addOverlays();
+    this.addPointOverlay();
     this.applyLayerVisibility();
     this.options.onStatus(this.mode === 'tiles' ? 'ready' : 'fallback');
   };
@@ -276,6 +299,27 @@ class MapLibreAdapter implements MapAdapter {
     })) {
       map.addLayer(layer, beforeId);
     }
+  }
+
+  /** Points and trail sit above everything, including place names, so they stay visible. */
+  private addPointOverlay(): void {
+    const map = this.map;
+    const data = {
+      [ACCURACY_SOURCE]: accuracyFeatures(this.overlay.points),
+      [TRAIL_SOURCE]: trailFeature(this.overlay.trail),
+      [POINT_SOURCE]: pointFeatures(this.overlay.points),
+    };
+    const existing = map.getSource<GeoJSONSource>(POINT_SOURCE);
+    if (existing) {
+      for (const [id, collection] of Object.entries(data)) {
+        void map.getSource<GeoJSONSource>(id)?.setData(collection);
+      }
+      return;
+    }
+    for (const [id, collection] of Object.entries(data)) {
+      map.addSource(id, { type: 'geojson', data: collection });
+    }
+    for (const layer of overlayLayers(this.readColors())) map.addLayer(layer);
   }
 
   private applyLayerVisibility(): void {

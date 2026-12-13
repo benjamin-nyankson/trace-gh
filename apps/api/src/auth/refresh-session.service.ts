@@ -35,11 +35,16 @@ export class RefreshSessionService {
     return new Date(Date.now() + this.config.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
   }
 
-  async issue(userId: string, familyId: string = randomUUID()): Promise<IssuedRefresh> {
+  /** Starts a sign-in. `platformLabel` is a coarse browser and OS label, never an IP or place. */
+  async issue(
+    userId: string,
+    platformLabel: string | null = null,
+    familyId: string = randomUUID(),
+  ): Promise<IssuedRefresh> {
     const token = randomToken(32);
     const expiresAt = this.expiry();
     await this.prisma.refreshSession.create({
-      data: { userId, familyId, tokenHash: this.hashToken(token), expiresAt },
+      data: { userId, familyId, tokenHash: this.hashToken(token), expiresAt, platformLabel },
     });
     return { token, familyId, expiresAt };
   }
@@ -86,6 +91,7 @@ export class RefreshSessionService {
           familyId: current.familyId,
           tokenHash: this.hashToken(next),
           expiresAt,
+          platformLabel: current.platformLabel,
         },
       });
       return {
@@ -147,7 +153,7 @@ export class RefreshSessionService {
     const active = await this.prisma.refreshSession.findMany({
       where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
-      select: { familyId: true, expiresAt: true },
+      select: { familyId: true, expiresAt: true, platformLabel: true },
     });
     const families = [...new Map(active.map((s) => [s.familyId, s])).values()];
     const started = await this.prisma.refreshSession.groupBy({
@@ -161,6 +167,7 @@ export class RefreshSessionService {
       createdAt: (startedAt.get(family.familyId) ?? family.expiresAt).toISOString(),
       expiresAt: family.expiresAt.toISOString(),
       current: family.familyId === currentFamilyId,
+      platformLabel: family.platformLabel,
     }));
   }
 }

@@ -22,6 +22,7 @@ import type {
   SessionLocationDto,
   SharingParticipantDto,
   SharingSessionDto,
+  TrailSummaryDto,
 } from '@tracegh/types';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -270,6 +271,18 @@ export class SessionListResponse implements ApiSuccess<SharingSessionDto[]> {
   @ApiProperty({ type: [SharingSession] }) data!: SharingSession[];
 }
 
+class TrailSummary implements TrailSummaryDto {
+  @ApiProperty({ type: SharingSession }) session!: SharingSession;
+  @ApiProperty({ example: 38 }) pointCount!: number;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) firstPointAt!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) lastPointAt!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) keptUntil!: string | null;
+}
+
+export class TrailSummaryListResponse implements ApiSuccess<TrailSummaryDto[]> {
+  @ApiProperty({ type: [TrailSummary] }) data!: TrailSummary[];
+}
+
 // ---- locations -------------------------------------------------------------------------
 
 export class LocationPointInputDto {
@@ -371,6 +384,14 @@ export class HistoryQueryDto {
 class CursorMeta implements CursorPageMeta {
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ example: PAGINATION.maxLimit }) limit!: number;
+}
+
+class DeletedPoints {
+  @ApiProperty({ example: 38, description: 'Points permanently removed' }) deleted!: number;
+}
+
+export class DeletedPointsResponse implements ApiSuccess<{ deleted: number }> {
+  @ApiProperty({ type: DeletedPoints }) data!: DeletedPoints;
 }
 
 export class HistoryResponse implements ApiSuccess<LocationPointDto[], CursorPageMeta> {

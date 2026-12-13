@@ -9,7 +9,9 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
+  Req,
   Res,
 } from '@nestjs/common';
 import {
@@ -25,18 +27,22 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { ApiSuccess, AuthSessionDto, UserProfileDto } from '@tracegh/types';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { AuthContext, RequestMeta } from '../auth/auth-context.js';
-import { clearAuthCookies } from '../auth/cookies.js';
+import { clearAuthCookies, readCookie } from '../auth/cookies.js';
 import { CurrentAuth, ReqMeta } from '../auth/decorators/current-auth.decorator.js';
 import { UserProfileResponse } from '../auth/dto/auth.dto.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { ErrorResponse } from '../health/health.dto.js';
+import { deviceCookieName } from '../sharing/device-credential.js';
 import {
   AccountExportResponse,
   AuthSessionListResponse,
+  ChangePasswordDto,
   DeleteAccountDto,
   ReauthenticateDto,
+  SignedOutCountResponse,
+  UpdateProfileDto,
 } from './me.dto.js';
 import { MeService } from './me.service.js';
 
@@ -56,6 +62,78 @@ export class MeController {
   @ApiOkResponse({ type: UserProfileResponse })
   async profile(@CurrentAuth() auth: AuthContext): Promise<ApiSuccess<UserProfileDto>> {
     return { data: await this.me.profile(auth.userId) };
+  }
+
+  @Patch()
+  @Header('Cache-Control', 'no-store')
+  @ApiSecurity('csrf')
+  @ApiOperation({
+    summary: 'Update your display name and preferences',
+    description: 'Email cannot be changed in this version. Sign-in alerts are always on.',
+  })
+  @ApiOkResponse({ type: UserProfileResponse })
+  @ApiBadRequestResponse({ type: ErrorResponse })
+  async update(
+    @CurrentAuth() auth: AuthContext,
+    @Body() dto: UpdateProfileDto,
+    @ReqMeta() meta: RequestMeta,
+  ): Promise<ApiSuccess<UserProfileDto>> {
+    return { data: await this.me.updateProfile(auth, dto, meta) };
+  }
+
+  @Post('password')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiSecurity('csrf')
+  @ApiOperation({
+    summary: 'Change your password',
+    description:
+      'Signs out your other sign-in sessions and ends shares running on other devices. This session stays signed in.',
+  })
+  @ApiOkResponse({ type: SignedOutCountResponse })
+  @ApiBadRequestResponse({
+    type: ErrorResponse,
+    description: 'Google-only account or invalid password',
+  })
+  @ApiForbiddenResponse({ type: ErrorResponse, description: 'Current password is incorrect' })
+  async changePassword(
+    @CurrentAuth() auth: AuthContext,
+    @Body() dto: ChangePasswordDto,
+    @ReqMeta() meta: RequestMeta,
+    @Req() req: Request,
+  ): Promise<ApiSuccess<{ signedOut: number; sharesEnded: number }>> {
+    return {
+      data: await this.me.changePassword(
+        auth,
+        dto.currentPassword,
+        dto.newPassword,
+        readCookie(req.cookies, deviceCookieName(this.config)),
+        meta,
+      ),
+    };
+  }
+
+  @Post('sessions/sign-out-others')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiSecurity('csrf')
+  @ApiOperation({
+    summary: 'Sign out all your other sessions',
+    description: 'Also ends shares running on your other devices.',
+  })
+  @ApiOkResponse({ type: SignedOutCountResponse })
+  async signOutOthers(
+    @CurrentAuth() auth: AuthContext,
+    @ReqMeta() meta: RequestMeta,
+    @Req() req: Request,
+  ): Promise<ApiSuccess<{ signedOut: number; sharesEnded: number }>> {
+    return {
+      data: await this.me.signOutOthers(
+        auth,
+        readCookie(req.cookies, deviceCookieName(this.config)),
+        meta,
+      ),
+    };
   }
 
   @Get('sessions')

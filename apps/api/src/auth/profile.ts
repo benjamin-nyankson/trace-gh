@@ -22,5 +22,11 @@ export async function loadProfile(
     createdAt: user.createdAt.toISOString(),
     hasPassword: user.passwordHash !== null,
     linkedProviders: [...new Set(user.oauthIdentities.map((identity) => identity.provider))],
+    preferences: {
+      historyByDefault: user.historyByDefault,
+      saveLookupsByDefault: user.saveLookupsByDefault,
+      notifyReviews: user.notifyReviews,
+      notifySharing: user.notifySharing,
+    },
   };
 }

@@ -43,3 +43,33 @@ describe('theme', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 });
+
+describe('system theme preference', () => {
+  function mockDark(dark: boolean): void {
+    const value = (query: string): Pick<MediaQueryList, 'matches'> & Record<string, unknown> => ({
+      matches: dark && query.includes('dark'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    // The inline script runs against the document's own window, which can differ from the
+    // test global, so the mock goes on both.
+    for (const target of [window, document.defaultView]) {
+      if (target) Object.defineProperty(target, 'matchMedia', { configurable: true, value });
+    }
+  }
+
+  it('init script resolves System through the device setting', () => {
+    // jsdom's own matchMedia reports no dark preference to inline scripts.
+    localStorage.setItem(THEME_STORAGE_KEY, 'system');
+    runInitScript();
+    expect(document.documentElement.dataset['theme']).toBe('light');
+  });
+
+  it('applyThemePreference stores System and applies the device theme', async () => {
+    const { applyThemePreference, readThemePreference } = await import('./theme');
+    mockDark(false);
+    applyThemePreference('system');
+    expect(readThemePreference()).toBe('system');
+    expect(readTheme()).toBe('light');
+  });
+});

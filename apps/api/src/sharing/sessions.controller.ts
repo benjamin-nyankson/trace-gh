@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -35,6 +36,7 @@ import type {
   PointIngestResultDto,
   SessionLocationDto,
   SharingSessionDto,
+  TrailSummaryDto,
 } from '@tracegh/types';
 import type { Request } from 'express';
 import type { AuthContext, RequestMeta } from '../auth/auth-context.js';
@@ -46,6 +48,7 @@ import { deviceCookieName } from './device-credential.js';
 import {
   AcceptInvitationDto,
   CreateSessionDto,
+  DeletedPointsResponse,
   GrantConsentDto,
   HistoryQueryDto,
   HistoryResponse,
@@ -54,6 +57,7 @@ import {
   SessionListResponse,
   SessionLocationResponse,
   SessionResponse,
+  TrailSummaryListResponse,
 } from './dto/sharing.dto.js';
 import { PointsService } from './points.service.js';
 import { SessionsService } from './sessions.service.js';
@@ -111,6 +115,17 @@ export class SessionsController {
     @ReqMeta() meta: RequestMeta,
   ): Promise<ApiSuccess<SharingSessionDto[]>> {
     return { data: await this.sessions.list(auth, meta) };
+  }
+
+  @Get('trails')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Your own sessions from the last retention window, with how many points are kept',
+    description: 'Owner only. No coordinates; use GET /sessions/:id/history for the trail.',
+  })
+  @ApiOkResponse({ type: TrailSummaryListResponse })
+  async trails(@CurrentAuth() auth: AuthContext): Promise<ApiSuccess<TrailSummaryDto[]>> {
+    return { data: await this.sessions.trails(auth) };
   }
 
   @Get(':id')
@@ -216,6 +231,24 @@ export class SessionsController {
       meta,
     );
     return { data: items, meta: page };
+  }
+
+  @Delete(':id/history')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiSecurity('csrf')
+  @ApiOperation({
+    summary: 'Delete the kept trail of one of your ended sessions (owner only, permanent)',
+  })
+  @ApiOkResponse({ type: DeletedPointsResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse, description: 'Not your session' })
+  @ApiConflictResponse({ type: ErrorResponse, description: 'The session is still open' })
+  async deleteHistory(
+    @CurrentAuth() auth: AuthContext,
+    @ReqMeta() meta: RequestMeta,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<ApiSuccess<{ deleted: number }>> {
+    return { data: await this.sessions.deleteHistory(auth, id, meta) };
   }
 
   @Post(':id/points')

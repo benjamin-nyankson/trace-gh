@@ -9,13 +9,15 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { PAGINATION } from '@tracegh/constants';
-import type { ApiSuccess, AuditEventDto, CursorPageMeta } from '@tracegh/types';
+import { PAGINATION, ROLES, type Role } from '@tracegh/constants';
+import type { ApiSuccess, AuditEventDto, AuditPageMeta } from '@tracegh/types';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
 import { AuditService } from '../audit/audit.service.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ErrorResponse } from '../health/health.dto.js';
+
+const OUTCOMES = ['SUCCESS', 'FAILURE', 'DENIED'] as const;
 
 export class AuditQueryDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'nextCursor from the previous page' })
@@ -34,32 +36,73 @@ export class AuditQueryDto {
   @Min(1)
   @Max(PAGINATION.maxLimit)
   limit?: number;
+
+  @ApiPropertyOptional({ example: 'AUTH_LOGIN', description: 'Exact action code' })
+  @IsOptional()
+  @Matches(/^[A-Z][A-Z_]{1,63}$/)
+  action?: string;
+
+  @ApiPropertyOptional({ enum: OUTCOMES })
+  @IsOptional()
+  @IsIn(OUTCOMES)
+  outcome?: (typeof OUTCOMES)[number];
+
+  @ApiPropertyOptional({ format: 'date-time', description: 'Events at or after this time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  from?: string;
+
+  @ApiPropertyOptional({ format: 'date-time', description: 'Events before this time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  to?: string;
 }
 
 class AuditEvent implements AuditEventDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true }) actorId!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'usr_…3f9a',
+    description: 'Masked actor reference; null when no account was involved',
+  })
+  actorRef!: string | null;
+  @ApiProperty({ enum: ROLES, nullable: true, example: 'USER' }) actorRole!: Role | null;
   @ApiProperty({ example: 'AUTH_LOGIN' }) action!: string;
   @ApiProperty({ example: 'User' }) resourceType!: string;
   @ApiProperty({ type: String, nullable: true }) resourceId!: string | null;
-  @ApiProperty({ enum: ['SUCCESS', 'FAILURE', 'DENIED'] }) outcome!: AuditEventDto['outcome'];
-  @ApiProperty() requestId!: string;
+  @ApiProperty({ enum: OUTCOMES }) outcome!: AuditEventDto['outcome'];
+  @ApiProperty({ example: 'req_8f2c41a9' }) requestId!: string;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 
-class CursorMeta implements CursorPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
-  @ApiProperty({ example: 20 }) limit!: number;
+class AuditFiltersMeta {
+  @ApiProperty({ type: String, nullable: true }) action!: string | null;
+  @ApiProperty({ type: String, nullable: true }) outcome!: string | null;
+  @ApiProperty({ type: String, nullable: true }) from!: string | null;
+  @ApiProperty({ type: String, nullable: true }) to!: string | null;
 }
 
-class AuditListResponse implements ApiSuccess<AuditEventDto[], CursorPageMeta> {
+class AuditMeta implements AuditPageMeta {
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: 20 }) limit!: number;
+  @ApiProperty({ type: AuditFiltersMeta }) filters!: AuditFiltersMeta;
+}
+
+class AuditListResponse implements ApiSuccess<AuditEventDto[], AuditPageMeta> {
   @ApiProperty({ type: [AuditEvent] }) data!: AuditEvent[];
-  @ApiProperty({ type: CursorMeta }) meta!: CursorMeta;
+  @ApiProperty({ type: AuditMeta }) meta!: AuditMeta;
+}
+
+class AuditActionsResponse implements ApiSuccess<string[]> {
+  @ApiProperty({ type: [String], example: ['AUTH_LOGIN', 'REPORT_SUBMITTED'] }) data!: string[];
 }
 
 /** Redacted audit trail for administrators. Contains no coordinates, tokens or payloads. */
 @ApiTags('admin')
 @ApiCookieAuth('access-cookie')
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
 @Roles('ADMIN')
 @Controller('admin/audit')
 export class AdminAuditController {
@@ -67,15 +110,43 @@ export class AdminAuditController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Redacted audit events (admin only)' })
+  @ApiOperation({
+    summary: 'Redacted audit events (admin only)',
+    description:
+      'Newest first. Filter by action, outcome and time range. Actors are masked references.',
+  })
   @ApiOkResponse({ type: AuditListResponse })
-  @ApiUnauthorizedResponse({ type: ErrorResponse })
-  @ApiForbiddenResponse({ type: ErrorResponse })
-  async list(@Query() query: AuditQueryDto): Promise<ApiSuccess<AuditEventDto[], CursorPageMeta>> {
+  async list(@Query() query: AuditQueryDto): Promise<ApiSuccess<AuditEventDto[], AuditPageMeta>> {
+    const limit = query.limit ?? PAGINATION.defaultLimit;
     const { items, meta } = await this.audit.list(
-      query.limit ?? PAGINATION.defaultLimit,
+      limit,
+      {
+        action: query.action,
+        outcome: query.outcome,
+        from: query.from ? new Date(query.from) : undefined,
+        to: query.to ? new Date(query.to) : undefined,
+      },
       query.cursor,
     );
-    return { data: items, meta };
+    return {
+      data: items,
+      meta: {
+        ...meta,
+        filters: {
+          action: query.action ?? null,
+          outcome: query.outcome ?? null,
+          from: query.from ?? null,
+          to: query.to ?? null,
+        },
+      },
+    };
+  }
+
+  @Get('actions')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Action codes present in the audit log (admin only)' })
+  @ApiOkResponse({ type: AuditActionsResponse })
+  async actions(): Promise<ApiSuccess<string[]>> {
+    return { data: await this.audit.actions() };
   }
 }

@@ -63,3 +63,4 @@ export * from './phone.js';
 export * from './reports.js';
 export * from './sharing.js';
 export * from './simulation.js';
+export * from './user-agent.js';

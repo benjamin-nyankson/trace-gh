@@ -236,7 +236,7 @@ export class AuthController {
       meta,
     );
     if (result.kind === 'success') {
-      this.applySession(res, await this.auth.issueSession(result.userId));
+      this.applySession(res, await this.auth.issueSession(result.userId, meta));
       target.searchParams.set('auth', 'success');
     } else {
       target.searchParams.set('auth', 'error');

@@ -126,6 +126,7 @@ export class ReportsService {
         categories: categoriesFor(reports),
       };
     }
+    await this.history.countUsage(userId, 'SCAM_CHECK');
     if (saveToHistory) {
       await this.history.record(userId, {
         kind: 'SCAM_CHECK',

@@ -61,6 +61,19 @@ export interface UserProfileDto {
   createdAt: string;
   hasPassword: boolean;
   linkedProviders: string[];
+  preferences: UserPreferencesDto;
+}
+
+/** Account preferences (screen 18). Privacy defaults start off; sign-in alerts are always on. */
+export interface UserPreferencesDto {
+  /** New shares start with "Live + history" instead of "Live only". */
+  historyByDefault: boolean;
+  /** Lookups and scam checks start with "Save to history" ticked. */
+  saveLookupsByDefault: boolean;
+  /** In-app notifications when a moderator reviews your report or dispute. */
+  notifyReviews: boolean;
+  /** In-app notifications for invitations, declines and shares ending. */
+  notifySharing: boolean;
 }
 
 /** `GET /v1/auth/csrf`: token to echo in the `x-csrf-token` header. */
@@ -74,12 +87,17 @@ export interface AuthSessionDto {
   createdAt: string;
   expiresAt: string;
   current: boolean;
+  /** Coarse browser and OS, such as "Chrome on Windows"; null for sessions started earlier. */
+  platformLabel: string | null;
 }
 
 /** Redacted audit event (`GET /v1/admin/audit`): no coordinates, tokens or payloads. */
 export interface AuditEventDto {
   id: string;
-  actorId: string | null;
+  /** Short masked actor reference (`usr_…3f9a`); null when no account was involved. */
+  actorRef: string | null;
+  /** Actor's current role; null when there is no actor (failed sign-in or deleted account). */
+  actorRole: Role | null;
   action: string;
   resourceType: string;
   resourceId: string | null;
@@ -280,6 +298,19 @@ export interface SharingSessionDto {
   expiresAt: string;
   endedAt: string | null;
   endReason: SessionEndReason | null;
+}
+
+/**
+ * `GET /v1/sessions/trails`: the caller's own sessions in the retention window, with what is
+ * still kept. Never includes coordinates; the trail itself comes from `/sessions/:id/history`.
+ */
+export interface TrailSummaryDto {
+  session: SharingSessionDto;
+  pointCount: number;
+  firstPointAt: string | null;
+  lastPointAt: string | null;
+  /** When the newest kept point will be deleted; null when nothing is kept. */
+  keptUntil: string | null;
 }
 
 /** A location point a participant is authorised to see. */
@@ -534,4 +565,92 @@ export interface SimulationScenarioDto extends SimulationScenarioSummaryDto {
 export interface SimulationListMeta {
   limit: number;
   remaining: number;
+}
+
+// ---------------------------------------------------------------- Dashboard (Phase 10)
+
+/** Count of the caller's items with a short breakdown; every figure comes from their own data. */
+export interface DashboardKpisDto {
+  /** Lookups and scam checks in the last 7 days, and the 7 days before (counts only). */
+  lookups7d: number;
+  lookupsPrev7d: number;
+  /** Masked entries in the opt-in lookup history (kept 7 days). */
+  savedHistory: number;
+  enrolledDevices: number;
+  /** Most recent lastSeenAt across enrolled devices. */
+  devicesLastSeenAt: string | null;
+  /** Active sessions where the caller shares (owner) or views (viewer). */
+  sharing: number;
+  viewing: number;
+  reportsPending: number;
+  reportsApproved: number;
+  unreadNotifications: number;
+}
+
+export interface DashboardActivityDto {
+  type: 'LOOKUP' | 'SCAM_CHECK' | 'REPORT_SUBMITTED' | 'SHARE_INVITED' | 'DEVICE_ENROLLED';
+  /** Masked number, report reference, device label or viewer name, as the caller may see it. */
+  subject: string;
+  detail: string | null;
+  at: string;
+}
+
+export interface DashboardCountDto {
+  key: string;
+  label: string;
+  count: number;
+}
+
+/** `GET /v1/dashboard`: the signed-in user's own figures plus platform-wide moderated categories. */
+export interface DashboardDto {
+  generatedAt: string;
+  kpis: DashboardKpisDto;
+  activity: DashboardActivityDto[];
+  /** Original allocation of numbers in the caller's saved history (not the current carrier). */
+  allocation: DashboardCountDto[];
+  /** Report signal labels in the caller's saved history over the last 7 days. */
+  signals: DashboardCountDto[];
+  /** Counting (approved) reports by category across TraceGH; small totals hidden. */
+  categories: { threshold: number; items: DashboardCountDto[]; suppressed: number };
+  datasetVersion: string | null;
+}
+
+/** `GET /v1/admin/overview`: platform totals for admins. Counts only, no people or numbers. */
+export interface AdminOverviewDto {
+  periodDays: 7 | 14 | 30;
+  generatedAt: string;
+  kpis: {
+    users: number;
+    usersNewInPeriod: number;
+    lookupsToday: number;
+    lookupsYesterday: number;
+    reportsPending: number;
+    reportsPendingOverThreeDays: number;
+    activeShares: number;
+    enrolledDevices: number;
+    devicesNewInPeriod: number;
+    openDisputes: number;
+    oldestOpenDisputeAt: string | null;
+  };
+  /** Lookups and scam checks per day, oldest first, one entry per day of the last 14 days. */
+  lookupsPerDay: { day: string; count: number }[];
+  reportsByStatus: DashboardCountDto[];
+  queueAge: DashboardCountDto[];
+  sharesByDuration: DashboardCountDto[];
+  health: {
+    api: 'up';
+    database: 'up' | 'down';
+    liveUpdates: 'up' | 'down';
+    datasetVersion: string | null;
+    lastCleanupAt: string | null;
+  };
+}
+
+export interface AuditPageMeta extends CursorPageMeta {
+  filters: {
+    action: string | null;
+    outcome: string | null;
+    from: string | null;
+    to: string | null;
+  };
 }

@@ -6,6 +6,7 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
+import { JobStatusService } from '../common/job-status.service.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { DevicesService } from './devices.service.js';
 import { SharingGateway } from './sharing.gateway.js';
@@ -33,6 +34,7 @@ export class SharingCleanupService implements OnApplicationBootstrap, OnModuleDe
     private readonly devices: DevicesService,
     private readonly gateway: SharingGateway,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly jobs: JobStatusService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -65,6 +67,7 @@ export class SharingCleanupService implements OnApplicationBootstrap, OnModuleDe
         abandonedDevices: await this.devices.purgeAbandoned(now),
         disconnectedSockets: await this.gateway.disconnectStale(),
       };
+      this.jobs.markCleanup(now);
       return result;
     } catch (error: unknown) {
       const name = error instanceof Error ? error.name : 'UNKNOWN';

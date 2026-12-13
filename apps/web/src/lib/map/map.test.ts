@@ -28,6 +28,7 @@ const COLORS: MapColors = {
   text: '#eee',
   muted: '#999',
   primaryFg: '#0f0',
+  accentFg: '#00f',
 };
 
 const TILE_STYLE: StyleSpecification = {

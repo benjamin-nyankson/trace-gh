@@ -57,7 +57,8 @@ export function Sidebar({
             iconOnly === 'always' && 'justify-center px-0',
             iconOnly === 'below-lg' && 'max-lg:justify-center max-lg:px-0',
             current &&
-              'border-primary-fg/45 bg-primary/26 font-semibold text-primary-fg hover:bg-primary/26',
+              // Lighter tint in the light theme keeps the label at 4.5:1 or more.
+              'border-primary-fg/45 bg-primary/26 font-semibold text-primary-fg hover:bg-primary/26 [[data-theme=light]_&]:bg-primary/14 [[data-theme=light]_&]:hover:bg-primary/14',
           )}
         >
           <Icon aria-hidden="true" className="size-4.5 shrink-0" />
@@ -71,11 +72,12 @@ export function Sidebar({
   return (
     <div className="flex h-full flex-col gap-3 overflow-x-hidden overflow-y-auto px-2.5 py-3 [scrollbar-width:thin]">
       <div className="flex items-center gap-2 px-1 pb-1.5">
-        <Link href="/overview" {...navClick} className="no-underline" aria-label="TraceGH overview">
+        <Link href="/overview" {...navClick} className="no-underline">
           <Brand
             showText={showText}
             className={cn(!drawer && !collapsed && 'max-lg:[&>span:last-child]:sr-only')}
           />
+          <span className="sr-only">, go to Overview</span>
         </Link>
         {!drawer && onToggleCollapsed ? (
           <Button

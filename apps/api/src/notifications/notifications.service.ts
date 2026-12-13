@@ -23,6 +23,19 @@ function assertSafePayload(payload: NotificationPayloadDto): void {
   }
 }
 
+/** Which preference controls each type. NEW_SIGN_IN has none: sign-in alerts are always on. */
+const PREFERENCE_FOR: Record<
+  NotificationPayloadDto['type'],
+  'notifyReviews' | 'notifySharing' | null
+> = {
+  REPORT_REVIEWED: 'notifyReviews',
+  DISPUTE_REVIEWED: 'notifyReviews',
+  SHARE_INVITATION: 'notifySharing',
+  SHARE_ENDED: 'notifySharing',
+  SHARE_DECLINED: 'notifySharing',
+  NEW_SIGN_IN: null,
+};
+
 function notFound(): AppHttpException {
   return new AppHttpException(
     HttpStatus.NOT_FOUND,
@@ -50,6 +63,16 @@ export class NotificationsService {
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
     assertSafePayload(payload);
+    const preference = PREFERENCE_FOR[payload.type];
+    if (preference) {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { notifyReviews: true, notifySharing: true },
+      });
+      if (user && !user[preference]) {
+        return; // the user turned this kind of notification off (screen 18)
+      }
+    }
     await tx.notification.create({
       data: { userId, type: payload.type, safePayload: payload },
     });
