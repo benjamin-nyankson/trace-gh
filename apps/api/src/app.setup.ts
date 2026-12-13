@@ -8,6 +8,7 @@ import { cookieNames } from './auth/cookies.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { requestIdMiddleware } from './common/request-id.middleware.js';
 import type { AppConfig } from './config/env.js';
+import { SharingIoAdapter } from './sharing/sharing-io.adapter.js';
 
 export const REQUEST_BODY_LIMIT = '100kb';
 
@@ -43,6 +44,7 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): vo
       stopAtFirstError: false,
     }),
   );
+  app.useWebSocketAdapter(new SharingIoAdapter(app, config));
   app.enableShutdownHooks();
 
   if (config.SWAGGER_ENABLED) {

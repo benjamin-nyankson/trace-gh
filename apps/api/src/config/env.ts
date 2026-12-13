@@ -1,4 +1,8 @@
-import { PROPOSED_LOOKUP_RATE_LIMITS } from '@tracegh/constants';
+import {
+  PROPOSED_LOOKUP_RATE_LIMITS,
+  PROPOSED_RETENTION_DEFAULTS,
+  PROPOSED_SHARING_DEFAULTS,
+} from '@tracegh/constants';
 import { z } from 'zod';
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -40,6 +44,9 @@ export const envSchema = z
     API_ORIGIN: origin.optional(),
     DATABASE_URL: postgresUrl,
     DATABASE_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2000),
+    // How long a query waits for a pooled connection. Kept apart from the readiness timeout:
+    // a burst of parallel queries (such as the account export) must not fail as fast as a probe.
+    DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
     SWAGGER_ENABLED: booleanString.default(true),
 
     JWT_SECRET: secret,
@@ -62,6 +69,35 @@ export const envSchema = z
       .min(1)
       .max(100_000)
       .default(PROPOSED_LOOKUP_RATE_LIMITS.perDay),
+
+    /** Longest sharing session allowed (the database caps sessions at 24 hours). */
+    SESSION_MAX_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(15)
+      .max(PROPOSED_RETENTION_DEFAULTS.sessionMaxMinutes)
+      .default(480),
+    /** Opt-in location history retention, in hours. */
+    RETENTION_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(30 * 24)
+      .default(PROPOSED_RETENTION_DEFAULTS.locationHistoryHours),
+    /** Sharing expiry/cleanup sweep interval; 0 disables the timer (tests run it directly). */
+    SHARING_CLEANUP_INTERVAL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(3600)
+      .default(PROPOSED_SHARING_DEFAULTS.cleanupIntervalSeconds),
+    /** Minimum seconds between accepted points per session. */
+    SHARING_MIN_POINT_INTERVAL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(300)
+      .default(PROPOSED_SHARING_DEFAULTS.serverMinPointIntervalSeconds),
 
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,

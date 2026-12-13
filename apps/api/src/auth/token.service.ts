@@ -42,6 +42,26 @@ export class TokenService {
     return { token, expiresAt };
   }
 
+  /** Like verifyAccess, plus the token's expiry (long-lived sockets must re-check it). */
+  async verifyAccessWithExpiry(
+    token: string,
+  ): Promise<(AccessClaims & { expiresAt: Date }) | null> {
+    try {
+      const { payload } = await jwtVerify(token, this.accessKey, {
+        issuer: ISSUER,
+        audience: ACCESS_AUDIENCE,
+        algorithms: ['HS256'],
+      });
+      const sid = payload['sid'];
+      if (typeof payload.sub !== 'string' || typeof sid !== 'string' || payload.exp === undefined) {
+        return null;
+      }
+      return { userId: payload.sub, familyId: sid, expiresAt: new Date(payload.exp * 1000) };
+    } catch {
+      return null;
+    }
+  }
+
   async verifyAccess(token: string): Promise<AccessClaims | null> {
     try {
       const { payload } = await jwtVerify(token, this.accessKey, {

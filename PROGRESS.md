@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 5 COMPLETE (mapping built and verified 2026-12-13). Waiting for the owner's approval before Phase 6.
+Status: Phase 6 COMPLETE (consent-based sharing built and verified 2026-12-13). Waiting for the owner's approval before Phase 7.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -8,8 +8,8 @@ Status: Phase 5 COMPLETE (mapping built and verified 2026-12-13). Waiting for th
 | 2 Database/auth | COMPLETE | format/lint/typecheck pass; 83 unit/e2e + 40 integration tests pass; clean-DB migration pass; fresh-copy frozen install pass; manual live Google OAuth pass (2026-12-12) | Approved via "phase 3" (2026-12-12) |
 | 3 Number intelligence | COMPLETE | format/lint/typecheck/build pass; 101 unit/e2e + 57 integration tests pass; frozen-lockfile install pass; built-API HTTP smoke pass | Approved via "phase 4" (2026-12-12) |
 | 4 Design gate/system | COMPLETE | 23 of 23 screens approved; format/lint/typecheck/test/build pass; web 16 unit tests + 26 Playwright browser tests (keyboard, layouts 1440/1024/768/390 in both themes, theme persistence, axe WCAG 2.1 AA) pass; frozen-lockfile install pass | Approved via "phase 5" (2026-12-12) |
-| 5 Mapping | COMPLETE | format/lint/typecheck/test/build pass; web 46 unit tests + 35 Playwright browser tests pass (2 consecutive clean runs + final run); frozen-lockfile install pass; live OpenFreeMap check in both themes at 1440/900/390 | Pending |
-| 6 Sharing | NOT_STARTED | Not run | Pending |
+| 5 Mapping | COMPLETE | format/lint/typecheck/test/build pass; web 46 unit tests + 35 Playwright browser tests pass (2 consecutive clean runs + final run); frozen-lockfile install pass; live OpenFreeMap check in both themes at 1440/900/390 | Approved via "phase 6" (2026-12-13) |
+| 6 Sharing | COMPLETE | format/lint/typecheck/test/build pass; 174 unit/e2e tests (validators 41, web 59, API 71, constants 3) + 86 integration tests (29 new sharing) + 35 Playwright tests pass; clean-DB migration pass; frozen-lockfile install pass; live two-account smoke through the web proxy pass | Pending |
 | 7 Device recovery | NOT_STARTED | Not run | Pending |
 | 8 Fraud intelligence | NOT_STARTED | Not run | Pending |
 | 9 Synthetic lab | NOT_STARTED | Not run | Pending |
@@ -428,10 +428,98 @@ None (web only).
 - Carried over: git push needs authorization (no remote); email delivery decision; Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
 
 ### User approval (actual message/date)
-Pending.
+"phase 6" (2026-12-13).
 
 ### Next eligible phase
 Phase 6, Sharing (device enrollment prerequisite, consent-based sessions, point ingestion, authorised socket streams, expiry and cleanup), only after you approve Phase 5.
+
+---
+
+## Phase 6 record
+
+- **Status:** COMPLETE (2026-12-13). Waiting for owner approval.
+- **Scope:** device enrollment prerequisite, consent-based sessions (owner consent and viewer acceptance), point ingestion, authorised Socket.IO streams, expiry and cleanup, plus browser helpers for geolocation and the live stream. Screens are built in Phase 10; lost-device incidents, device rename and recovery views are Phase 7.
+- **Acceptance criteria (IMPLEMENTATION.md):** two test accounts, permission granted/denied, revoked/expired session, cross-user REST/socket denial, duplicate event, stale point, reconnect and cleanup tests; no background tracking promise.
+
+### Acceptance result
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Two test accounts | PASS | Every sharing test uses separate owner and viewer accounts (plus strangers and an admin); live smoke used two new accounts through the web proxy |
+| Permission granted / denied | PASS | Session stays PENDING until owner grant and viewer accept, in either order; explicit `true` confirmations required; viewer decline ends it with `DECLINED` and no points accepted; unverified owner refused (`EMAIL_NOT_VERIFIED`); browser helper stops and clears the watch on geolocation permission denial (no fallback) |
+| Revoked session | PASS | Owner stop, viewer leave and device revocation end the session at once: status/reason recorded, consent REVOKE appended, live-only points deleted, uploads refused (409, or 403 after device revocation), viewer gets `point: null` |
+| Expired session | PASS | Expiry enforced on every access (location, upload, accept, list) and by the cleanup sweep; unanswered invitations expire after 15 minutes |
+| Cross-user REST denial | PASS | Strangers and an ADMIN get 404 on session, location and history and never see it in their list; viewers can't upload or grant; owners can't accept; other accounts can't see, revoke or enroll someone's devices |
+| Cross-user socket denial | PASS | No-cookie and foreign-Origin handshakes rejected; stranger subscribe gets `NOT_FOUND`, pending invitee `SESSION_NOT_ACTIVE`; neither receives events |
+| Duplicate event | PASS | Same `clientEventId` returns `DUPLICATE`, stores one row and emits one socket event |
+| Stale point | PASS | Points older than 2 minutes or captured before owner consent rejected (`LOCATION_REJECTED` STALE); future-dated and imprecise fixes rejected; latest point flagged `stale: true` after 2 minutes; browser helper never sends stale fixes |
+| Reconnect | PASS | Reconnect is a new cookie-authenticated handshake plus a fresh subscription whose ack carries the authorised snapshot; after logout the old socket is dropped on the next emit and a reconnect is refused; suspended accounts stop receiving |
+| Cleanup | PASS | Sweep expires due sessions, emits `session:ended` (EXPIRED), deletes history past retention and orphaned live points, removes abandoned device enrollments and disconnects stale sockets |
+| No background tracking promise | PASS | `watchPosition` only while the page is open; `clearWatch` on stop, denial, session end; no service worker; README and API docs say sharing works only while TraceGH is open |
+
+### Changed files
+- **Migration:** `apps/api/prisma/migrations/20261213120000_sharing/migration.sql`; `apps/api/prisma/schema.prisma` (device enrollment-code fields; session invitee email, invitation expiry, grant time, end time and reason; `SessionEndReason` enum)
+- **New, API:** `apps/api/src/sharing/` (`sharing.module.ts`, `devices.controller.ts`, `devices.service.ts`, `device-credential.ts`, `sessions.controller.ts`, `sessions.service.ts`, `points.service.ts`, `sharing-lifecycle.service.ts`, `sharing-events.ts`, `sharing.gateway.ts`, `sharing-io.adapter.ts`, `sharing-cleanup.service.ts`, `dto/sharing.dto.ts`, `sharing.spec.ts`); `apps/api/src/common/app-throttler.guard.ts`; `apps/api/test/sharing.integration-spec.ts`
+- **Modified, API:** `src/app.module.ts` (module, socket-safe throttler), `src/app.setup.ts` (Socket.IO adapter), `src/auth/token.service.ts` (access-token expiry for sockets), `src/config/env.ts` (`SESSION_MAX_MINUTES`, `RETENTION_HOURS`, `SHARING_CLEANUP_INTERVAL_SECONDS`, `SHARING_MIN_POINT_INTERVAL_SECONDS`, `DATABASE_CONNECT_TIMEOUT_MS`), `src/config/env.spec.ts`, `src/prisma/prisma.service.ts` (pool connection timeout), `.env.example`, `package.json` (`@nestjs/websockets` 12.6.3, `@nestjs/platform-socket.io` 12.6.3, `socket.io` 4.8.4; dev `socket.io-client` 4.8.4), `test/schema.integration-spec.ts`
+- **Shared:** `packages/constants/src/index.ts` (sharing defaults, durations, policy version, socket contract, error codes; location history default 7 days); `packages/types/src/index.ts` (device, session, location and socket DTOs); `packages/validators/src/sharing.ts` (+`sharing.test.ts`; fix checks, staleness, code format, email masking)
+- **Web:** `apps/web/src/lib/sharing/` (`position-sharer.ts`, `point-uploader.ts`, `sharing-stream.ts`, `sharing.test.ts`); `apps/web/next.config.ts` (`geolocation=(self)`, `/socket.io` proxy route); `apps/web/package.json` (`socket.io-client` 4.8.4, `@tracegh/validators`)
+- `pnpm-lock.yaml`, `README.md` (Location sharing section), this file
+
+### Migrations
+`20261213120000_sharing`: additive. Adds the `SessionEndReason` enum and nullable columns, backfills `inviteExpiresAt` before making it NOT NULL, and adds CHECK constraints (device label 1-40, attempts ≥ 0, pending code needs an expiry, invitation expiry within the session, normalised invitee email, ended sessions carry time and reason, only granted sessions can be ACTIVE). Applied cleanly to fresh databases by every integration run and to the smoke database.
+
+### Commands executed and exit codes (final run, repository root, 2026-12-13)
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile --offline` | 0 | Lockfile up to date, passes supply-chain policy |
+| `pnpm format:check` | 1, then 0 | 4 files needed Prettier; fixed |
+| `pnpm lint` | 1, then 0 | 5 errors (string spread, unnecessary assertions, non-null assertion); fixed |
+| `pnpm typecheck` | 0 | |
+| `pnpm test` | 0 | constants 3, validators 41 (+10), web 59 (+13), API 71 (+5) |
+| `pnpm build` | 0 | |
+| `DATABASE_URL=… pnpm test:integration` | 0, then 1, then 0 | First run 86 passed. Rerun after later changes: 85 passed, 1 failed (OAuth account export returned 500, see Fixes). After the fix: 86 passed (+29 sharing), 0 deprecation warnings, temporary databases left: 0 |
+| `pnpm test:e2e` | 0 | 35 passed (web proxy and Permissions-Policy change included) |
+| Live smoke (built API + `next start`, two new accounts, scratch script) | 0 | `Permissions-Policy: geolocation=(self)`; enroll, grant, accept → ACTIVE; socket through `localhost:3000/socket.io` upgraded to WebSocket; point ACCEPTED and delivered to the viewer; owner stop → viewer got `session:ended`; location then null; foreign Origin rejected. API log (59 lines) and web log: 0 matches for coordinates, emails, cookies, passwords or secrets |
+
+Integration and smoke tests ran on a new disposable PostgreSQL 18 cluster in the scratch folder (port 55434): the earlier scratch cluster's password was not recoverable and Docker Desktop's engine was not responding. Your own PostgreSQL service and `apps/api/.env` were not touched.
+
+### Fixes made during the phase
+- Cookie parser accepted an empty cookie name after leading spaces (found by a unit test); fixed.
+- A pg driver deprecation warning (concurrent queries on one connection) came from Prisma running include reads in parallel inside nested-create and interactive transactions; the session reloads now happen after the transaction. The warning no longer appears.
+- Test fixes: an out-of-order test captured a point before consent (correctly rejected as STALE); the interval test first tried to change frozen config and then used an older capture time. Both tests now use explicit times and a second API instance.
+- Intermittent 500 on `POST /v1/me/export` under full-suite load: the connection pool reused the 2 s readiness timeout (`DATABASE_HEALTH_TIMEOUT_MS`) for acquiring connections, and the export's 11 parallel queries fill the 10-connection pool. A query that waited over 2 s failed. The pool now uses its own `DATABASE_CONNECT_TIMEOUT_MS` (default 10 s); the readiness probe keeps its own 2 s timer. The OAuth suite then passed 3 of 3 runs alone, and the full integration suite passed 86 of 86.
+- The built API refused `NODE_ENV=production` with insecure cookies on plain-http localhost (intended safeguard); the smoke test ran in development mode.
+
+### Skipped checks and reasons
+- GitHub CI: not executed (no remote).
+- Real-device geolocation: not tested on a phone. The browser helpers are covered by unit tests with a fake Geolocation API; the screens that use them arrive in Phase 10.
+
+### Decisions and deviations (for review)
+1. **Viewer invited by email, not `viewerId`** (§4 table), so the approved "don't reveal whether an account exists" rule holds: the response is identical either way, and the owner sees the viewer's name only after they accept.
+2. **Endpoints beyond the §4 table:** `POST /v1/devices/enroll` (redeem a code on the new device, approved screen 12), `GET /v1/sessions/:id` (invitation screen) and the socket event `session:unsubscribe`.
+3. **Device credential is an HttpOnly, SameSite=Strict cookie** (`tgh_dev`, 1 year or until revoked), never readable by page scripts. One browser holds one device credential.
+4. **Sharing requires a verified email** (approved on screen 04). Google accounts are verified; password accounts can't share until email verification exists (email delivery is still undecided).
+5. **History retention default 7 days** (`RETENTION_HOURS=168`) to match the approved screens; IMPLEMENTATION.md proposed 24 hours.
+6. **Session maximum default 8 hours** (`SESSION_MAX_MINUTES=480`, the longest offered option); the database caps any session at 24 hours.
+7. **Proposed limits:** stale after 2 minutes (settled here); points older than 2 minutes or more than 30 s in the future rejected; accuracy ≤ 5,000 m; server floor 5 s and browser throttle 10 s between points; at most 5 open invitations and 10 devices; enrollment code dies after 5 wrong attempts.
+8. **One viewer per session; a viewer stopping ends the session** (`VIEWER_LEFT`).
+9. **Trail after the session:** the owner keeps it until retention removes it; the viewer sees it only while the session is active (approved screen 11).
+10. **Points captured before the owner's consent are rejected.**
+11. **Live stream through the web proxy** (`/socket.io`, no trailing slash) so the sign-in cookie is sent and the Origin is the web app's; WebSocket upgrade verified with `next start`.
+12. **In-process cleanup timer** (single API instance, no Redis); expiry is also checked on every access, so a missed sweep never extends access.
+13. **Account deletion** relies on database cascades plus the re-check before every emit; no separate `session:ended` is sent to the other person.
+14. **Separate pool connection timeout** `DATABASE_CONNECT_TIMEOUT_MS` (default 10,000 ms, range 1,000-60,000), apart from the readiness timeout.
+
+### Blockers / decisions requiring approval
+- None for Phase 6.
+- Carried over: email delivery (now also blocks sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
+
+### User approval (actual message/date)
+Pending.
+
+### Next eligible phase
+Phase 7, Device recovery (own-device list, revoke, last seen, lost incident and safe export), only after you approve Phase 6.
 
 ---
 

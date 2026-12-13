@@ -39,6 +39,16 @@ enum ConsentAction {
   REVOKE
 }
 
+/// Why a sharing session stopped. Shown to participants; never carries coordinates.
+enum SessionEndReason {
+  OWNER_STOPPED
+  VIEWER_LEFT
+  DECLINED
+  EXPIRED
+  INVITATION_EXPIRED
+  DEVICE_REVOKED
+}
+
 enum FraudReportStatus {
   PENDING
   APPROVED
@@ -194,6 +204,12 @@ model RegisteredDevice {
   label                    String
   /// Hash of the device credential issued at enrollment. No hardware fingerprint is stored.
   enrollmentCredentialHash String?   @unique
+  /// Keyed hash of the short-lived one-time enrollment code; cleared once used or revoked.
+  enrollmentCodeHash       String?
+  enrollmentCodeExpiresAt  DateTime? @db.Timestamptz(3)
+  /// Failed code attempts; the code is invalidated after the configured maximum.
+  enrollmentAttempts       Int       @default(0)
+  enrolledAt               DateTime? @db.Timestamptz(3)
   lastSeenAt               DateTime? @db.Timestamptz(3)
   revokedAt                DateTime? @db.Timestamptz(3)
   createdAt                DateTime  @default(now()) @db.Timestamptz(3)
@@ -209,16 +225,25 @@ model RegisteredDevice {
 }
 
 model TrackingSession {
-  id             String                @id @default(uuid()) @db.Uuid
-  ownerId        String                @db.Uuid
-  deviceId       String                @db.Uuid
-  status         TrackingSessionStatus @default(PENDING)
-  expiresAt      DateTime              @db.Timestamptz(3)
-  historyEnabled Boolean               @default(false)
-  createdAt      DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime              @updatedAt @db.Timestamptz(3)
+  id              String                @id @default(uuid()) @db.Uuid
+  ownerId         String                @db.Uuid
+  deviceId        String                @db.Uuid
+  status          TrackingSessionStatus @default(PENDING)
+  expiresAt       DateTime              @db.Timestamptz(3)
+  historyEnabled  Boolean               @default(false)
+  /// Normalised email the owner invited. Kept so the owner can see whom they invited
+  /// without revealing whether an account exists for it.
+  inviteeEmail    String?
+  /// The invitation must be accepted before this time.
+  inviteExpiresAt DateTime              @db.Timestamptz(3)
+  /// When the device owner gave explicit sharing consent.
+  grantedAt       DateTime?             @db.Timestamptz(3)
+  endedAt         DateTime?             @db.Timestamptz(3)
+  endReason       SessionEndReason?
+  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @db.Timestamptz(3)
 
-  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner          User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   device         RegisteredDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
   viewers        SessionViewer[]
   consentRecords ConsentRecord[]

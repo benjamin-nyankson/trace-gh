@@ -185,6 +185,37 @@ All routes need a signed-in session; mutations need the CSRF header.
 - **Privacy:** the map never requests the device location, and tile requests carry only tile
   coordinates. Browser tests stub the tile service, so they make no external requests.
 
+## Location sharing (Phase 6)
+
+Sharing is consent-based and only works while TraceGH is open in the browser. There is no
+background tracking.
+
+1. **Enroll a device:** `POST /v1/devices` returns a single-use code (10 minutes). Redeeming it
+   with `POST /v1/devices/:id/enroll` (or `POST /v1/devices/enroll` on the new device) while
+   signed in to the same account sets an HttpOnly device credential cookie. No phone number,
+   IMEI or hardware identifier is stored.
+2. **Invite a viewer:** `POST /v1/sessions` with an enrolled device, the viewer's email, a duration
+   (15 min, 1 h, 4 h or 8 h) and optional history. The response is the same whether or not an
+   account uses that email. Sharing requires a verified email.
+3. **Two consents:** the owner calls `POST /v1/sessions/:id/grant` and the viewer
+   `POST /v1/sessions/:id/accept` (each with an explicit `true` confirmation). Only then is the
+   session ACTIVE. Invitations expire after 15 minutes.
+4. **Points:** the enrolled device sends `POST /v1/sessions/:id/points` (idempotent by
+   `clientEventId`). Stale (older than 2 minutes), future-dated and imprecise fixes are rejected.
+   Without history only the latest point is kept; with history the trail is kept for
+   `RETENTION_HOURS` (default 168 = 7 days).
+5. **Live stream:** Socket.IO namespace `/sharing` at path `/socket.io` (proxied by the web app).
+   The handshake uses the sign-in cookie and must come from `APP_ORIGIN`; each
+   `session:subscribe` is authorised, and every emit re-checks access.
+6. **Ending:** owner stop, viewer decline or leave, device revocation and expiry all end the
+   session at once, delete live-only coordinates and send `session:ended`. A cleanup sweep runs
+   every `SHARING_CLEANUP_INTERVAL_SECONDS` (default 60); expiry is also checked on every access.
+
+Only the owner and the accepted viewer can read a session. Other accounts, including admins,
+get 404. The browser helpers are in `apps/web/src/lib/sharing/`. They use `watchPosition` with
+a 10-second upload throttle and stop on permission denial, session end or `stop()`. The screens
+that use them are built in Phase 10.
+
 ## Security notes
 
 - Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.

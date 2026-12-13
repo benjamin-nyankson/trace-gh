@@ -28,7 +28,12 @@ export const PAGINATION = {
 export const PROPOSED_RETENTION_DEFAULTS = {
   sessionDefaultMinutes: 15,
   sessionMaxMinutes: 24 * 60,
-  locationHistoryHours: 24,
+  /**
+   * Opt-in location history. IMPLEMENTATION.md proposed 24 h; the approved designs
+   * (screens 09-11) show trails "kept 7 days", so 7 days is the default. Configurable
+   * with RETENTION_HOURS.
+   */
+  locationHistoryHours: 7 * 24,
   lookupHistoryDays: 7,
   auditLogDays: 30,
 } as const;
@@ -50,6 +55,11 @@ export const ERROR_CODES = {
   REAUTHENTICATION_REQUIRED: 'REAUTHENTICATION_REQUIRED',
   OAUTH_NOT_CONFIGURED: 'OAUTH_NOT_CONFIGURED',
   INVALID_PHONE_NUMBER: 'INVALID_PHONE_NUMBER',
+  ENROLLMENT_CODE_INVALID: 'ENROLLMENT_CODE_INVALID',
+  DEVICE_CREDENTIAL_REQUIRED: 'DEVICE_CREDENTIAL_REQUIRED',
+  SESSION_NOT_ACTIVE: 'SESSION_NOT_ACTIVE',
+  LOCATION_REJECTED: 'LOCATION_REJECTED',
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 
@@ -142,3 +152,73 @@ export const LOOKUP_DISCLAIMERS = [
   'The current carrier, subscriber identity and location are not available and are never inferred from the digits.',
   'Report counts include moderated community reports only. They are allegations, not proof.',
 ] as const;
+
+/** Version of the sharing consent text recorded with every consent record. */
+export const SHARING_POLICY_VERSION = '2026-12-13.1';
+
+/** Sharing durations offered in the approved share flow (screen 09), in minutes. */
+export const SHARING_DURATION_MINUTES = [15, 60, 240, 480] as const;
+export type SharingDurationMinutes = (typeof SHARING_DURATION_MINUTES)[number];
+
+/**
+ * PROPOSED sharing defaults (review before real deployment). Owner-approved values:
+ * 15-minute invitations (screen 10), 10-minute single-use enrollment codes (screen 12),
+ * 2-minute stale threshold (brief, settled here). The rest are proposals.
+ */
+export const PROPOSED_SHARING_DEFAULTS = {
+  invitationMinutes: 15,
+  enrollmentCodeMinutes: 10,
+  enrollmentCodeMaxAttempts: 5,
+  /** A point older than this is never presented as live. */
+  staleAfterSeconds: 120,
+  /** Points captured longer ago than this are rejected at ingestion. */
+  maxPointAgeSeconds: 120,
+  /** Allowed client clock lead before a capture time counts as "in the future". */
+  maxClockSkewSeconds: 30,
+  /** Fixes less precise than this are rejected (not useful, likely IP-based). */
+  maxAccuracyM: 5000,
+  /** Browser upload throttle (IMPLEMENTATION.md proposes 5-15 s). */
+  clientUploadIntervalSeconds: 10,
+  /** Server floor between accepted points per session. */
+  serverMinPointIntervalSeconds: 5,
+  maxPendingInvitations: 5,
+  maxActiveDevices: 10,
+  cleanupIntervalSeconds: 60,
+} as const;
+
+export const DEVICE_LIMITS = {
+  labelMaxLength: 40,
+  /** Enrollment codes: 6 characters from an unambiguous alphabet (no 0/O, 1/I/L). */
+  codeLength: 6,
+  codeAlphabet: '23456789ABCDEFGHJKMNPQRSTUVWXYZ',
+} as const;
+
+export const SESSION_END_REASONS = [
+  'OWNER_STOPPED',
+  'VIEWER_LEFT',
+  'DECLINED',
+  'EXPIRED',
+  'INVITATION_EXPIRED',
+  'DEVICE_REVOKED',
+] as const;
+export type SessionEndReason = (typeof SESSION_END_REASONS)[number];
+
+export const SHARING_SESSION_STATUSES = ['PENDING', 'ACTIVE', 'REVOKED', 'EXPIRED'] as const;
+export type SharingSessionStatus = (typeof SHARING_SESSION_STATUSES)[number];
+
+/** Socket.IO contract (IMPLEMENTATION.md WebSocket contract). */
+export const SHARING_SOCKET = {
+  namespace: '/sharing',
+  path: '/socket.io',
+  events: {
+    subscribe: 'session:subscribe',
+    unsubscribe: 'session:unsubscribe',
+    location: 'session:location',
+    ended: 'session:ended',
+    status: 'session:status',
+  },
+} as const;
+
+/** Reasons a point is rejected at ingestion (`LOCATION_REJECTED` details.reason). */
+export const LOCATION_REJECTION_REASONS = ['STALE', 'FUTURE', 'INACCURATE'] as const;
+export type LocationRejectionReason = (typeof LOCATION_REJECTION_REASONS)[number];

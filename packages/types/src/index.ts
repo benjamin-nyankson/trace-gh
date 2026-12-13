@@ -2,7 +2,13 @@
  * Shared TraceGH API contracts. Types only: safe to import from browser and server.
  * Never import server code into this package.
  */
-import type { ErrorCode, ReportSignalLabel, Role } from '@tracegh/constants';
+import type {
+  ErrorCode,
+  ReportSignalLabel,
+  Role,
+  SessionEndReason,
+  SharingSessionStatus,
+} from '@tracegh/constants';
 
 /** Successful JSON response envelope: `{ data, meta? }`. */
 export interface ApiSuccess<TData, TMeta = undefined> {
@@ -149,3 +155,101 @@ export interface LookupHistoryItemDto {
   originalProvider: string | null;
   createdAt: string;
 }
+
+/** `GET /v1/devices`: one of the caller's own devices. No hardware identifiers exist. */
+export interface DeviceDto {
+  id: string;
+  label: string;
+  /** PENDING: waiting for its one-time code; ENROLLED: can share; REVOKED: can never share again. */
+  status: 'PENDING' | 'ENROLLED' | 'REVOKED';
+  /** True when this browser holds the device's credential. */
+  isThisDevice: boolean;
+  enrolledAt: string | null;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+/** `POST /v1/devices`: the device plus its one-time enrollment code (shown once). */
+export interface DeviceEnrollmentChallengeDto {
+  device: DeviceDto;
+  code: string;
+  codeExpiresAt: string;
+}
+
+/** The other person in a session, as the caller is allowed to see them. */
+export interface SharingParticipantDto {
+  /** Owner: always shown to the viewer. Viewer: only after they accept. */
+  displayName: string | null;
+  /** Masked (am•••@example.com) except the email the owner typed, shown back to the owner. */
+  email: string;
+}
+
+/** A sharing session as seen by one participant. */
+export interface SharingSessionDto {
+  id: string;
+  role: 'OWNER' | 'VIEWER';
+  status: SharingSessionStatus;
+  /** Owner consent recorded (POST /sessions/:id/grant). */
+  ownerConsented: boolean;
+  /** Viewer accepted (POST /sessions/:id/accept). */
+  viewerAccepted: boolean;
+  historyEnabled: boolean;
+  device: { id: string; label: string };
+  owner: SharingParticipantDto;
+  viewer: SharingParticipantDto;
+  createdAt: string;
+  inviteExpiresAt: string;
+  expiresAt: string;
+  endedAt: string | null;
+  endReason: SessionEndReason | null;
+}
+
+/** A location point a participant is authorised to see. */
+export interface LocationPointDto {
+  latitude: number;
+  longitude: number;
+  accuracyM: number;
+  capturedAt: string;
+  receivedAt: string;
+}
+
+/** `GET /v1/sessions/:id/location`. */
+export interface SessionLocationDto {
+  sessionId: string;
+  status: SharingSessionStatus;
+  point: LocationPointDto | null;
+  /** True when the latest point is older than the stale threshold: never show it as live. */
+  stale: boolean;
+  staleAfterSeconds: number;
+}
+
+/** `POST /v1/sessions/:id/points`. */
+export interface PointIngestResultDto {
+  status: 'ACCEPTED' | 'DUPLICATE' | 'OUT_OF_ORDER';
+  receivedAt: string;
+}
+
+/** Socket `session:location`. */
+export interface SessionLocationEvent extends LocationPointDto {
+  sessionId: string;
+}
+
+/** Socket `session:ended`. */
+export interface SessionEndedEvent {
+  sessionId: string;
+  reason: SessionEndReason;
+}
+
+/** Socket `session:status`. */
+export interface SessionStatusEvent {
+  sessionId: string;
+  status: SharingSessionStatus;
+  ownerConsented: boolean;
+  viewerAccepted: boolean;
+}
+
+/** Acknowledgement of `session:subscribe`. */
+export type SessionSubscribeAck =
+  | { ok: true; status: SharingSessionStatus; latest: LocationPointDto | null; stale: boolean }
+  | { ok: false; code: ErrorCode };

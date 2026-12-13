@@ -31,6 +31,7 @@ describe('schema constraints and deletion behaviour (integration)', () => {
         ownerId: user.id,
         deviceId: device.id,
         expiresAt: new Date(Date.now() + 15 * 60_000),
+        inviteExpiresAt: new Date(Date.now() + 10 * 60_000),
       },
     });
     return { userId: user.id, deviceId: device.id, sessionId: session.id };
@@ -82,12 +83,22 @@ describe('schema constraints and deletion behaviour (integration)', () => {
     const { userId, deviceId } = await fixture();
     await expect(
       prisma.trackingSession.create({
-        data: { ownerId: userId, deviceId, expiresAt: new Date(Date.now() - 60_000) },
+        data: {
+          ownerId: userId,
+          deviceId,
+          expiresAt: new Date(Date.now() - 60_000),
+          inviteExpiresAt: new Date(Date.now() + 10 * 60_000),
+        },
       }),
     ).rejects.toThrow();
     await expect(
       prisma.trackingSession.create({
-        data: { ownerId: userId, deviceId, expiresAt: new Date(Date.now() + 25 * 3_600_000) },
+        data: {
+          ownerId: userId,
+          deviceId,
+          expiresAt: new Date(Date.now() + 25 * 3_600_000),
+          inviteExpiresAt: new Date(Date.now() + 10 * 60_000),
+        },
       }),
     ).rejects.toThrow();
   });
