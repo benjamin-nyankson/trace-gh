@@ -193,7 +193,10 @@ describe('consent-based sharing (integration)', () => {
           'isThisDevice',
           'label',
           'lastSeenAt',
+          'openSessionCount',
+          'platformLabel',
           'revokedAt',
+          'sharingWith',
           'status',
         ].sort(),
       );

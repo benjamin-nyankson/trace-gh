@@ -169,6 +169,44 @@ describe('schema constraints and deletion behaviour (integration)', () => {
     expect(await prisma.auditLog.count({ where: { requestId: 'req-test-0001' } })).toBe(1);
   });
 
+  it('allows one open lost-device incident per device and a consistent resolution', async () => {
+    const { userId, deviceId } = await fixture();
+    const open = await prisma.lostDeviceReport.create({ data: { ownerId: userId, deviceId } });
+    await expect(
+      prisma.lostDeviceReport.create({ data: { ownerId: userId, deviceId } }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+    // RESOLVED needs a resolution time; OPEN can't carry one.
+    await expect(
+      prisma.lostDeviceReport.update({ where: { id: open.id }, data: { status: 'RESOLVED' } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.lostDeviceReport.update({ where: { id: open.id }, data: { resolutionNote: 'Found' } }),
+    ).rejects.toThrow();
+    await prisma.lostDeviceReport.update({
+      where: { id: open.id },
+      data: { status: 'RESOLVED', resolvedAt: new Date() },
+    });
+    // Once resolved, a new incident for the same device is allowed.
+    await prisma.lostDeviceReport.create({ data: { ownerId: userId, deviceId } });
+    await expect(
+      prisma.lostDeviceReport.create({
+        data: {
+          ownerId: userId,
+          deviceId,
+          status: 'RESOLVED',
+          resolvedAt: new Date(),
+          notes: 'x'.repeat(1001),
+        },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.registeredDevice.update({
+        where: { id: deviceId },
+        data: { platformLabel: 'x'.repeat(41) },
+      }),
+    ).rejects.toThrow();
+  });
+
   it('keeps synthetic lab tables unlinked from real devices', async () => {
     const columns = await prisma.$queryRaw<{ column_name: string }[]>`
       SELECT column_name FROM information_schema.columns

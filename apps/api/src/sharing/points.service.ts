@@ -144,7 +144,10 @@ export class PointsService {
         }
         await tx.registeredDevice.update({
           where: { id: session.deviceId },
-          data: { lastSeenAt: now },
+          // Only the capture time of kept history is remembered, never its coordinates.
+          data: session.historyEnabled
+            ? { lastSeenAt: now, lastKeptPointAt: input.capturedAt }
+            : { lastSeenAt: now },
         });
         return point;
       });

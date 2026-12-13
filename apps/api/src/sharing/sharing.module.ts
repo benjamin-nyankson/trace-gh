@@ -22,6 +22,6 @@ import { SharingLifecycleService } from './sharing-lifecycle.service.js';
     SharingGateway,
     SharingCleanupService,
   ],
-  exports: [SharingLifecycleService, SharingCleanupService],
+  exports: [SharingLifecycleService, SharingCleanupService, DevicesService],
 })
 export class SharingModule {}

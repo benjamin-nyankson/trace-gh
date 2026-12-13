@@ -9,6 +9,7 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Req,
   Res,
@@ -28,7 +29,12 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type { ApiSuccess, DeviceDto, DeviceEnrollmentChallengeDto } from '@tracegh/types';
+import type {
+  ApiSuccess,
+  DeviceDto,
+  DeviceEnrollmentChallengeDto,
+  DeviceRecoveryDto,
+} from '@tracegh/types';
 import type { Request, Response } from 'express';
 import type { AuthContext, RequestMeta } from '../auth/auth-context.js';
 import { readCookie } from '../auth/cookies.js';
@@ -40,10 +46,13 @@ import { clearDeviceCookie, deviceCookieName, setDeviceCookie } from './device-c
 import { DevicesService } from './devices.service.js';
 import {
   DeviceListResponse,
+  DeviceRecoveryResponse,
   DeviceResponse,
+  DeviceSeenResponse,
   EnrollDeviceDto,
   EnrollmentChallengeResponse,
   RedeemEnrollmentCodeDto,
+  RenameDeviceDto,
   StartEnrollmentDto,
 } from './dto/sharing.dto.js';
 
@@ -97,10 +106,18 @@ export class DevicesController {
   async redeem(
     @CurrentAuth() auth: AuthContext,
     @ReqMeta() meta: RequestMeta,
+    @Req() req: Request,
     @Body() body: RedeemEnrollmentCodeDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ApiSuccess<DeviceDto>> {
-    const result = await this.devices.enroll(auth.userId, null, body.code, body.label, meta);
+    const result = await this.devices.enroll(
+      auth.userId,
+      null,
+      body.code,
+      body.label,
+      meta,
+      req.get('user-agent'),
+    );
     setDeviceCookie(res, this.config, result.cookieValue);
     return { data: result.device };
   }
@@ -119,10 +136,18 @@ export class DevicesController {
     @CurrentAuth() auth: AuthContext,
     @ReqMeta() meta: RequestMeta,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: Request,
     @Body() body: EnrollDeviceDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ApiSuccess<DeviceDto>> {
-    const result = await this.devices.enroll(auth.userId, id, body.code, undefined, meta);
+    const result = await this.devices.enroll(
+      auth.userId,
+      id,
+      body.code,
+      undefined,
+      meta,
+      req.get('user-agent'),
+    );
     setDeviceCookie(res, this.config, result.cookieValue);
     return { data: result.device };
   }
@@ -136,6 +161,64 @@ export class DevicesController {
     @Req() req: Request,
   ): Promise<ApiSuccess<DeviceDto[]>> {
     return { data: await this.devices.list(auth.userId, this.cookie(req)) };
+  }
+
+  @Post('current/seen')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiSecurity('csrf')
+  @ApiOperation({
+    summary: 'Record that this browser\'s own enrolled device opened TraceGH ("last seen")',
+    description:
+      'Uses the HttpOnly device credential of this browser. Returns null when this browser is not one of your enrolled devices. Refreshed at most once a minute.',
+  })
+  @ApiOkResponse({ type: DeviceSeenResponse })
+  @ApiForbiddenResponse({ type: ErrorResponse, description: 'CSRF token missing or invalid' })
+  async seen(
+    @CurrentAuth() auth: AuthContext,
+    @Req() req: Request,
+  ): Promise<ApiSuccess<DeviceDto | null>> {
+    return { data: await this.devices.markSeen(auth.userId, this.cookie(req)) };
+  }
+
+  @Get(':id/recovery')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'What TraceGH last recorded for one of your devices',
+    description:
+      'Last seen time and the last retained point the device sent while sharing. Never a live position, and never available for a device that is not yours (admins included).',
+  })
+  @ApiOkResponse({ type: DeviceRecoveryResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  async recovery(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: Request,
+  ): Promise<ApiSuccess<DeviceRecoveryDto>> {
+    return { data: await this.devices.recovery(auth.userId, id, this.cookie(req)) };
+  }
+
+  @Patch(':id')
+  @Header('Cache-Control', 'no-store')
+  @ApiSecurity('csrf')
+  @ApiOperation({ summary: 'Rename one of your devices' })
+  @ApiOkResponse({ type: DeviceResponse })
+  @ApiBadRequestResponse({
+    type: ErrorResponse,
+    description: 'Invalid name or contains a phone number',
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse, description: 'Device is revoked' })
+  async rename(
+    @CurrentAuth() auth: AuthContext,
+    @ReqMeta() meta: RequestMeta,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: Request,
+    @Body() body: RenameDeviceDto,
+  ): Promise<ApiSuccess<DeviceDto>> {
+    return {
+      data: await this.devices.rename(auth.userId, id, body.label, this.cookie(req), meta),
+    };
   }
 
   @Delete(':id')

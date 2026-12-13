@@ -15,6 +15,8 @@ import type {
   CursorPageMeta,
   DeviceDto,
   DeviceEnrollmentChallengeDto,
+  DeviceRecoveryDto,
+  LastPointState,
   LocationPointDto,
   PointIngestResultDto,
   SessionLocationDto,
@@ -85,20 +87,84 @@ export class RedeemEnrollmentCodeDto extends EnrollDeviceDto {
   label?: string;
 }
 
-class Device implements DeviceDto {
+export class Device implements DeviceDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Galaxy A14' }) label!: string;
   @ApiProperty({ enum: ['PENDING', 'ENROLLED', 'REVOKED'], example: 'ENROLLED' })
   status!: DeviceDto['status'];
   @ApiProperty({ description: 'This browser holds the device credential.' })
   isThisDevice!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Coarse browser and OS from enrollment; never the raw user agent.',
+    example: 'Chrome on Android',
+  })
+  platformLabel!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, example: EXAMPLE_TIME })
   enrolledAt!: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true, example: EXAMPLE_TIME })
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Last time this device opened TraceGH or sent a point.',
+    example: EXAMPLE_TIME,
+  })
   lastSeenAt!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true, example: null })
   revokedAt!: string | null;
   @ApiProperty({ format: 'date-time', example: EXAMPLE_TIME }) createdAt!: string;
+  @ApiProperty({ description: 'Waiting or active sharing sessions from this device.', example: 1 })
+  openSessionCount!: number;
+  @ApiProperty({
+    type: [String],
+    description: 'Viewers who accepted an active session from this device.',
+    example: ['Ama'],
+  })
+  sharingWith!: string[];
+}
+
+export class RenameDeviceDto {
+  @ApiProperty({
+    description: 'A name you will recognise. Do not use your phone number.',
+    minLength: 1,
+    maxLength: DEVICE_LIMITS.labelMaxLength,
+    example: 'Work laptop',
+  })
+  @Transform(trim)
+  @IsString()
+  @Length(1, DEVICE_LIMITS.labelMaxLength)
+  label!: string;
+}
+
+class LastPoint {
+  @ApiProperty({
+    enum: ['AVAILABLE', 'NONE', 'EXPIRED'],
+    description:
+      'AVAILABLE: a retained point exists. NONE: nothing was kept (never shared, or live-only). EXPIRED: the last kept point passed the retention limit.',
+    example: 'AVAILABLE',
+  })
+  state!: LastPointState;
+  @ApiProperty({ type: () => LocationPoint, nullable: true }) point!: LocationPoint | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, example: EXAMPLE_TIME })
+  keptUntil!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, example: null })
+  removedAt!: string | null;
+  @ApiProperty({ example: false }) fromOpenSession!: boolean;
+}
+
+class DeviceRecovery implements DeviceRecoveryDto {
+  @ApiProperty({ type: Device }) device!: Device;
+  @ApiProperty({ type: LastPoint }) lastPoint!: LastPoint;
+  @ApiProperty({ example: 168 }) retentionHours!: number;
+}
+
+export class DeviceRecoveryResponse implements ApiSuccess<DeviceRecoveryDto> {
+  @ApiProperty({ type: DeviceRecovery }) data!: DeviceRecovery;
+}
+
+export class DeviceSeenResponse implements ApiSuccess<DeviceDto | null> {
+  @ApiProperty({ type: Device, nullable: true }) data!: Device | null;
 }
 
 class EnrollmentChallenge implements DeviceEnrollmentChallengeDto {
@@ -243,7 +309,7 @@ export class LocationPointInputDto {
   clientEventId!: string;
 }
 
-class LocationPoint implements LocationPointDto {
+export class LocationPoint implements LocationPointDto {
   @ApiProperty({ example: 5.6037 }) latitude!: number;
   @ApiProperty({ example: -0.187 }) longitude!: number;
   @ApiProperty({ example: 18 }) accuracyM!: number;

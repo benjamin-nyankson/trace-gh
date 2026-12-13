@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 6 COMPLETE (consent-based sharing built and verified 2026-12-13). Waiting for the owner's approval before Phase 7.
+Status: Phase 7 COMPLETE (device recovery built and verified 2026-12-13). Waiting for the owner's approval before Phase 8.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -9,8 +9,8 @@ Status: Phase 6 COMPLETE (consent-based sharing built and verified 2026-12-13). 
 | 3 Number intelligence | COMPLETE | format/lint/typecheck/build pass; 101 unit/e2e + 57 integration tests pass; frozen-lockfile install pass; built-API HTTP smoke pass | Approved via "phase 4" (2026-12-12) |
 | 4 Design gate/system | COMPLETE | 23 of 23 screens approved; format/lint/typecheck/test/build pass; web 16 unit tests + 26 Playwright browser tests (keyboard, layouts 1440/1024/768/390 in both themes, theme persistence, axe WCAG 2.1 AA) pass; frozen-lockfile install pass | Approved via "phase 5" (2026-12-12) |
 | 5 Mapping | COMPLETE | format/lint/typecheck/test/build pass; web 46 unit tests + 35 Playwright browser tests pass (2 consecutive clean runs + final run); frozen-lockfile install pass; live OpenFreeMap check in both themes at 1440/900/390 | Approved via "phase 6" (2026-12-13) |
-| 6 Sharing | COMPLETE | format/lint/typecheck/test/build pass; 174 unit/e2e tests (validators 41, web 59, API 71, constants 3) + 86 integration tests (29 new sharing) + 35 Playwright tests pass; clean-DB migration pass; frozen-lockfile install pass; live two-account smoke through the web proxy pass | Pending |
-| 7 Device recovery | NOT_STARTED | Not run | Pending |
+| 6 Sharing | COMPLETE | format/lint/typecheck/test/build pass; 174 unit/e2e tests (validators 41, web 59, API 71, constants 3) + 86 integration tests (29 new sharing) + 35 Playwright tests pass; clean-DB migration pass; frozen-lockfile install pass; live two-account smoke through the web proxy pass | Approved via "phase 7" (2026-12-13) |
+| 7 Device recovery | COMPLETE | format/lint/typecheck/test/build pass; 179 unit/e2e tests (validators 43, web 59, API 74, constants 3) + 103 integration tests (16 new device recovery, 1 new schema) + 35 Playwright tests pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Pending |
 | 8 Fraud intelligence | NOT_STARTED | Not run | Pending |
 | 9 Synthetic lab | NOT_STARTED | Not run | Pending |
 | 10 Dashboard | NOT_STARTED | Not run | Pending |
@@ -516,10 +516,82 @@ Integration and smoke tests ran on a new disposable PostgreSQL 18 cluster in the
 - Carried over: email delivery (now also blocks sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
 
 ### User approval (actual message/date)
-Pending.
+"phase 7" (2026-12-13).
 
 ### Next eligible phase
 Phase 7, Device recovery (own-device list, revoke, last seen, lost incident and safe export), only after you approve Phase 6.
+
+---
+
+## Phase 7 record
+
+- **Status:** COMPLETE (2026-12-13). Waiting for owner approval.
+- **Scope:** own-device list with sharing status, rename, revoke, last seen, last known location state (only from the owner's own retained data), lost-device incidents (open, notes, resolve, reopen) and a safe private export. API only; the Devices and Lost device screens (12, 13) are built in Phase 10.
+- **Acceptance criteria (IMPLEMENTATION.md):** only owner sees devices; revoked device cannot upload; unavailable/expired location correctly shown; no arbitrary phone lookup for recovery.
+
+### Acceptance result
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Only owner sees devices | PASS | Device list, rename, revoke, recovery and every lost-device route return 404 for other accounts, an ADMIN included; incidents never appear in another account's list; the account export holds only the caller's devices and incidents |
+| Revoked device cannot upload | PASS | Revoking ends the device's open sessions at once (consent REVOKE, viewer sees `REVOKED` with `point: null`), uploads with the old credential get 403, renaming a revoked device gets 409, and `current/seen` no longer recognises it |
+| Unavailable / expired location correctly shown | PASS | Recovery returns `NONE` (never shared, or live-only point after its session ended), `AVAILABLE` (retained history point, or live point while its session is still open, with `keptUntil`), or `EXPIRED` (kept point removed by retention, with `removedAt`). Tested with a short-retention API instance |
+| No arbitrary phone lookup for recovery | PASS | Incidents can only be opened for the caller's previously enrolled devices (never-enrolled devices get 409); a `phoneNumber` field is rejected (400); device names containing a phone number are rejected; recovery links point only to the official Google, Apple and Microsoft services; no wipe or lock claims |
+
+### Changed files
+- **Migration:** `apps/api/prisma/migrations/20261213180000_device_recovery/migration.sql`; `apps/api/prisma/schema.prisma` (device `platformLabel`, `lastKeptPointAt`; lost report `resolvedAt`, `resolutionNote`)
+- **New, API:** `apps/api/src/lost-devices/` (`lost-devices.module.ts`, `lost-devices.controller.ts`, `lost-devices.service.ts`, `dto/lost-devices.dto.ts`); `apps/api/src/common/user-agent.ts` (+`user-agent.spec.ts`); `apps/api/test/device-recovery.integration-spec.ts`
+- **Modified, API:** `src/app.module.ts`, `src/sharing/devices.controller.ts` (`POST current/seen`, `GET :id/recovery`, `PATCH :id`), `src/sharing/devices.service.ts`, `src/sharing/dto/sharing.dto.ts`, `src/sharing/points.service.ts` (records `lastKeptPointAt`), `src/sharing/sharing.module.ts`, `src/users/me.service.ts` (account export fields), `test/integration/test-client.ts` (`patch`, headers), `test/sharing.integration-spec.ts`, `test/schema.integration-spec.ts`
+- **Shared:** `packages/constants/src/index.ts` (lost-device limits and statuses, official recovery links); `packages/types/src/index.ts` (device, recovery, incident and export DTOs); `packages/validators/src/sharing.ts` (+`sharing.test.ts`; `containsPhoneNumber`)
+- `README.md` (Device recovery section), this file
+
+### Migrations
+`20261213180000_device_recovery`: additive. Adds nullable columns, backfills `resolvedAt` for already-resolved reports, adds CHECK constraints (platform label 1-40, notes 1-1000, resolution note 1-200, RESOLVED needs `resolvedAt`, OPEN has neither) and a partial unique index allowing one OPEN incident per device. Applied cleanly to fresh databases by every integration run; `prisma migrate diff` against the schema after `migrate deploy` showed no drift.
+
+### Commands executed and exit codes (repository root, 2026-12-13)
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile --offline` | 0 | No dependency changes |
+| `pnpm format:check` | 1, then 0 | 5 files needed Prettier; fixed |
+| `pnpm lint` | 1, then 0 | 2 unsafe-call errors in the new integration test; fixed |
+| `pnpm typecheck` | 0 | |
+| `pnpm test` | 0 | constants 3, validators 43 (+2), web 59, API 74 (+3) |
+| `pnpm build` | 0 | |
+| `DATABASE_URL=… pnpm test:integration` | 0 | 103 passed (+16 device recovery, +1 schema), before and after the lint fix; temporary databases left: 0 |
+| `prisma migrate deploy` + `prisma migrate diff --from-config-datasource --to-schema` (scratch DB) | 0 | Empty diff; scratch DB dropped |
+| `pnpm test:e2e` | 0 | 35 passed |
+
+Integration tests ran on the disposable PostgreSQL 18 cluster in the scratch folder (port 55434). Your own PostgreSQL service and `apps/api/.env` were not touched.
+
+### Fixes made during the phase
+- Test expectations: point uploads return 200, not 201; after revocation the viewer's location returns 200 with `status: REVOKED` and `point: null` (the intended Phase 6 behaviour), not an error.
+- Lint: two `any` calls on response bodies in the new test; typed explicitly.
+
+### Skipped checks and reasons
+- GitHub CI: not executed (no remote).
+- Screens 12 and 13 and the browser's `current/seen` call: Phase 10.
+- No live smoke run this phase: no web changes, and the new routes are covered end to end by the integration suite against a real database.
+
+### Decisions and deviations (for review)
+1. **Coarse platform label** (for example "Chrome on Android") derived from the User-Agent at enrollment; the raw User-Agent is never stored.
+2. **Device names containing a phone number are rejected** (9+ digit runs). Incident notes are free text and not filtered; they stay private to the owner.
+3. **Last seen** is updated by `POST /v1/devices/current/seen` (device cookie), at most once a minute; uploads already update it.
+4. **Recovery states AVAILABLE / NONE / EXPIRED.** A live-only point counts only while its session is still open; the device stores the time of its last kept point (`lastKeptPointAt`, no coordinates) so an expired point can be shown as removed.
+5. **One open incident per device**; incidents can be opened for revoked devices (a lost phone is often revoked first) but not for devices never enrolled.
+6. **Export is JSON from the API** (`POST /v1/lost-devices/:id/export`), private to the owner, `Cache-Control: no-store`, audited. Location is opt-in (`includeLocation`) and only included while still retained; it carries a disclaimer that TraceGH can't locate, lock or wipe the phone. The PDF on screen 13 will be made in the browser (print to PDF) in Phase 10.
+7. **Official recovery links:** Google Find My Device, Apple Find My (iCloud) and Microsoft account devices, as on screen 13.
+8. **New audit actions:** `DEVICE_RENAMED`, `LOST_DEVICE_OPENED`, `LOST_DEVICE_RESOLVED`, `LOST_DEVICE_REOPENED`, `LOST_DEVICE_EXPORTED`.
+
+### Blockers / decisions requiring approval
+- None for Phase 7.
+- Carried over: email delivery (blocks sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
+
+### User approval (actual message/date)
+Pending.
+
+### Next eligible phase
+Phase 8, Fraud intelligence, only after you approve Phase 7.
 
 ---
 

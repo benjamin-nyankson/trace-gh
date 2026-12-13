@@ -210,7 +210,12 @@ model RegisteredDevice {
   /// Failed code attempts; the code is invalidated after the configured maximum.
   enrollmentAttempts       Int       @default(0)
   enrolledAt               DateTime? @db.Timestamptz(3)
+  /// Coarse browser and OS ("Chrome on Android") derived at enrollment; never the raw user agent.
+  platformLabel            String?
   lastSeenAt               DateTime? @db.Timestamptz(3)
+  /// Capture time of the latest point kept as history (time only, no coordinates). Lets the
+  /// lost-device view say a point existed and passed the retention limit.
+  lastKeptPointAt          DateTime? @db.Timestamptz(3)
   revokedAt                DateTime? @db.Timestamptz(3)
   createdAt                DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt                DateTime  @updatedAt @db.Timestamptz(3)
@@ -315,10 +320,12 @@ model LostDeviceReport {
   id        String           @id @default(uuid()) @db.Uuid
   ownerId   String           @db.Uuid
   deviceId  String           @db.Uuid
-  status    LostDeviceStatus @default(OPEN)
-  notes     String?
-  createdAt DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime         @updatedAt @db.Timestamptz(3)
+  status         LostDeviceStatus @default(OPEN)
+  notes          String?
+  resolvedAt     DateTime?        @db.Timestamptz(3)
+  resolutionNote String?
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
 
   owner  User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   device RegisteredDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)

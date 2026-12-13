@@ -94,7 +94,14 @@ export class MeService {
       this.sessions.listActive(userId, auth.familyId),
       this.prisma.registeredDevice.findMany({
         where: { ownerId: userId },
-        select: { id: true, label: true, lastSeenAt: true, revokedAt: true, createdAt: true },
+        select: {
+          id: true,
+          label: true,
+          platformLabel: true,
+          lastSeenAt: true,
+          revokedAt: true,
+          createdAt: true,
+        },
       }),
       this.prisma.trackingSession.findMany({
         where: { ownerId: userId },
@@ -136,7 +143,15 @@ export class MeService {
       }),
       this.prisma.lostDeviceReport.findMany({
         where: { ownerId: userId },
-        select: { id: true, deviceId: true, status: true, notes: true, createdAt: true },
+        select: {
+          id: true,
+          deviceId: true,
+          status: true,
+          notes: true,
+          resolutionNote: true,
+          resolvedAt: true,
+          createdAt: true,
+        },
       }),
       this.prisma.notification.findMany({
         where: { userId },

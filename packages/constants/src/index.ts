@@ -193,6 +193,40 @@ export const DEVICE_LIMITS = {
   codeAlphabet: '23456789ABCDEFGHJKMNPQRSTUVWXYZ',
 } as const;
 
+/** Lost-device incident limits (PROPOSED). Notes are private to the owner. */
+export const LOST_DEVICE_LIMITS = {
+  notesMaxLength: 1000,
+  resolutionNoteMaxLength: 200,
+} as const;
+
+export const LOST_DEVICE_STATUSES = ['OPEN', 'RESOLVED'] as const;
+export type LostDeviceStatus = (typeof LOST_DEVICE_STATUSES)[number];
+
+/**
+ * Official device-maker recovery services shown on the lost-device screen. TraceGH itself
+ * cannot locate, lock or erase a device.
+ */
+export const OFFICIAL_RECOVERY_SERVICES = [
+  {
+    id: 'google',
+    name: 'Google Find My Device',
+    covers: 'Android phones and tablets',
+    url: 'https://www.google.com/android/find',
+  },
+  {
+    id: 'apple',
+    name: 'Apple Find My',
+    covers: 'iPhone, iPad and Mac',
+    url: 'https://www.icloud.com/find',
+  },
+  {
+    id: 'microsoft',
+    name: 'Microsoft Find my device',
+    covers: 'Windows laptops',
+    url: 'https://account.microsoft.com/devices',
+  },
+] as const;
+
 export const SESSION_END_REASONS = [
   'OWNER_STOPPED',
   'VIEWER_LEFT',

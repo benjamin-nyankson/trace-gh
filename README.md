@@ -216,6 +216,30 @@ get 404. The browser helpers are in `apps/web/src/lib/sharing/`. They use `watch
 a 10-second upload throttle and stop on permission denial, session end or `stop()`. The screens
 that use them are built in Phase 10.
 
+## Device recovery (Phase 7)
+
+Recovery only covers your own enrolled devices and what they sent while TraceGH was open and
+sharing. TraceGH can't locate, lock or erase a device, and recovery never takes a phone number.
+
+- **Your devices:** `GET /v1/devices` lists them with a coarse platform label (such as
+  "Chrome on Android", derived once at enrollment; the raw user agent is never stored), last
+  seen, open sessions and accepted viewers. `PATCH /v1/devices/:id` renames a device (names
+  can't contain a phone number). `DELETE /v1/devices/:id` revokes it: its credential stops
+  working and its sessions end at once.
+- **Last seen:** the web app calls `POST /v1/devices/current/seen` when it opens on an enrolled
+  device (refreshed at most once a minute). Point uploads also update it.
+- **Last recorded point:** `GET /v1/devices/:id/recovery` returns `AVAILABLE` (a retained point,
+  with when it will be deleted), `NONE` (nothing was kept: never shared, or live-only) or
+  `EXPIRED` (the last kept point passed `RETENTION_HOURS`). It is never a live position.
+- **Incidents:** `POST /v1/lost-devices`, `GET /v1/lost-devices`, `GET /v1/lost-devices/:id` and
+  `PATCH /v1/lost-devices/:id` (notes, resolve, reopen). One open incident per device; notes are
+  private and never logged.
+- **Safe export:** `POST /v1/lost-devices/:id/export` returns the device name, timeline and notes.
+  The last location is added only with `includeLocation: true` and only while it is retained.
+  Each export is audited (identifiers only).
+
+Other accounts, including admins, get 404 for devices and incidents that aren't theirs.
+
 ## Security notes
 
 - Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.

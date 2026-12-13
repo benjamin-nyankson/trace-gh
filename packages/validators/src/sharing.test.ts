@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assessLocationFix,
+  containsPhoneNumber,
   isLocationStale,
   isWellFormedEnrollmentCode,
   locationPointInputSchema,
@@ -84,5 +85,21 @@ describe('maskEmail', () => {
     expect(maskEmail('ama.owusu@example.test')).toBe('am•••@example.test');
     expect(maskEmail('a@example.test')).toBe('a•••@example.test');
     expect(maskEmail('not-an-email')).toBe('•••');
+  });
+});
+
+describe('containsPhoneNumber', () => {
+  it('spots numbers in common written forms (synthetic numbers)', () => {
+    expect(containsPhoneNumber('Kofi 0241234567')).toBe(true);
+    expect(containsPhoneNumber('+233 24 123 4567')).toBe(true);
+    expect(containsPhoneNumber('024-123-4567 phone')).toBe(true);
+    expect(containsPhoneNumber('(024) 123.4567')).toBe(true);
+  });
+
+  it('allows ordinary device names', () => {
+    expect(containsPhoneNumber('Galaxy A14')).toBe(false);
+    expect(containsPhoneNumber('iPhone 15 Pro')).toBe(false);
+    expect(containsPhoneNumber('Work laptop 2026')).toBe(false);
+    expect(containsPhoneNumber('Tecno Spark 10 Pro 128GB')).toBe(false);
   });
 });

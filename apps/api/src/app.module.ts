@@ -12,6 +12,7 @@ import { AppThrottlerGuard } from './common/app-throttler.guard.js';
 import { ConfigModule } from './config/config.module.js';
 import type { AppConfig } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
+import { LostDevicesModule } from './lost-devices/lost-devices.module.js';
 import { NumbersModule } from './numbers/numbers.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SharingModule } from './sharing/sharing.module.js';
@@ -46,6 +47,7 @@ export class AppModule {
         AdminModule,
         NumbersModule,
         SharingModule,
+        LostDevicesModule,
         HealthModule,
       ],
       // Guard order: rate limit -> CSRF -> authentication -> role authorization.

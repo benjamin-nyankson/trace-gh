@@ -1,13 +1,18 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ERROR_CODES, PROPOSED_SHARING_DEFAULTS } from '@tracegh/constants';
-import type { DeviceDto, DeviceEnrollmentChallengeDto } from '@tracegh/types';
-import { isWellFormedEnrollmentCode, normalizeEnrollmentCode } from '@tracegh/validators';
+import type { DeviceDto, DeviceEnrollmentChallengeDto, DeviceRecoveryDto } from '@tracegh/types';
+import {
+  containsPhoneNumber,
+  isWellFormedEnrollmentCode,
+  normalizeEnrollmentCode,
+} from '@tracegh/validators';
 import type { RequestMeta } from '../auth/auth-context.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppHttpException } from '../common/app-http.exception.js';
 import { safeEqual } from '../common/crypto.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
-import type { RegisteredDevice } from '../generated/prisma/client.js';
+import { coarseUserAgentLabel } from '../common/user-agent.js';
+import type { Prisma, RegisteredDevice } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   DeviceSecrets,
@@ -18,6 +23,45 @@ import {
 import { SharingLifecycleService } from './sharing-lifecycle.service.js';
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+/** "Last seen" is refreshed at most once a minute per device. */
+const SEEN_REFRESH_MS = MINUTE_MS;
+
+/** Open sessions of a device, with the names of viewers who accepted (for "Sharing with"). */
+function openSessionsInclude(now: Date) {
+  return {
+    trackingSessions: {
+      where: { status: { in: ['PENDING', 'ACTIVE'] }, expiresAt: { gt: now } },
+      select: {
+        status: true,
+        viewers: {
+          where: { acceptedAt: { not: null }, revokedAt: null },
+          select: { viewer: { select: { displayName: true } } },
+        },
+      },
+    },
+  } satisfies Prisma.RegisteredDeviceInclude;
+}
+
+type DeviceWithSessions = Prisma.RegisteredDeviceGetPayload<{
+  include: ReturnType<typeof openSessionsInclude>;
+}>;
+
+function invalidLabel(): AppHttpException {
+  return new AppHttpException(
+    HttpStatus.BAD_REQUEST,
+    ERROR_CODES.VALIDATION_FAILED,
+    "Device names can't contain a phone number",
+    { fields: { label: 'Remove the phone number from the name' } },
+  );
+}
+
+/** Device names are shown to the people you share with: never a phone number. */
+export function assertSafeDeviceLabel(label: string | undefined): void {
+  if (label !== undefined && containsPhoneNumber(label)) {
+    throw invalidLabel();
+  }
+}
 
 /** A verified device credential presented by this browser. */
 export interface VerifiedDevice {
@@ -47,12 +91,16 @@ export class DevicesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly lifecycle: SharingLifecycleService,
-    @Inject(APP_CONFIG) config: AppConfig,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
     this.secrets = new DeviceSecrets(config);
   }
 
-  toDto(device: RegisteredDevice, credential: ParsedDeviceCredential | null): DeviceDto {
+  toDto(
+    device: RegisteredDevice | DeviceWithSessions,
+    credential: ParsedDeviceCredential | null,
+  ): DeviceDto {
+    const open = 'trackingSessions' in device ? device.trackingSessions : [];
     const status = device.revokedAt
       ? 'REVOKED'
       : device.enrollmentCredentialHash
@@ -63,11 +111,31 @@ export class DevicesService {
       label: device.label,
       status,
       isThisDevice: status === 'ENROLLED' && credential?.deviceId === device.id,
+      platformLabel: device.platformLabel,
       enrolledAt: device.enrolledAt?.toISOString() ?? null,
       lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
       revokedAt: device.revokedAt?.toISOString() ?? null,
       createdAt: device.createdAt.toISOString(),
+      openSessionCount: status === 'REVOKED' ? 0 : open.length,
+      sharingWith:
+        status === 'REVOKED'
+          ? []
+          : open
+              .filter((s) => s.status === 'ACTIVE')
+              .flatMap((s) => s.viewers.map((v) => v.viewer.displayName)),
     };
+  }
+
+  /** One of the caller's own devices, or 404 (another user's device is indistinguishable). */
+  private async findOwned(ownerId: string, deviceId: string): Promise<DeviceWithSessions> {
+    const device = await this.prisma.registeredDevice.findFirst({
+      where: { id: deviceId, ownerId },
+      include: openSessionsInclude(new Date()),
+    });
+    if (!device) {
+      throw new AppHttpException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'Device not found');
+    }
+    return device;
   }
 
   /** Never-enrolled devices whose code has expired are removed rather than listed forever. */
@@ -90,6 +158,7 @@ export class DevicesService {
     cookie: string | undefined,
     meta: RequestMeta,
   ): Promise<DeviceEnrollmentChallengeDto> {
+    assertSafeDeviceLabel(label);
     await this.purgeAbandoned(new Date(), ownerId);
     const active = await this.prisma.registeredDevice.count({
       where: { ownerId, revokedAt: null },
@@ -139,7 +208,9 @@ export class DevicesService {
     rawCode: string,
     label: string | undefined,
     meta: RequestMeta,
+    userAgent?: string,
   ): Promise<{ device: DeviceDto; cookieValue: string }> {
+    assertSafeDeviceLabel(label);
     const now = new Date();
     const code = normalizeEnrollmentCode(rawCode);
     const pending = await this.prisma.registeredDevice.findMany({
@@ -195,6 +266,7 @@ export class DevicesService {
         enrollmentAttempts: 0,
         enrolledAt: now,
         lastSeenAt: now,
+        platformLabel: coarseUserAgentLabel(userAgent),
         ...(label?.trim() ? { label: label.trim() } : {}),
       },
     });
@@ -241,9 +313,142 @@ export class DevicesService {
     const credential = parseDeviceCredential(cookie);
     const devices = await this.prisma.registeredDevice.findMany({
       where: { ownerId },
+      include: openSessionsInclude(new Date()),
       orderBy: [{ revokedAt: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }],
     });
     return devices.map((d) => this.toDto(d, credential));
+  }
+
+  async rename(
+    ownerId: string,
+    deviceId: string,
+    label: string,
+    cookie: string | undefined,
+    meta: RequestMeta,
+  ): Promise<DeviceDto> {
+    assertSafeDeviceLabel(label);
+    const device = await this.findOwned(ownerId, deviceId);
+    if (device.revokedAt) {
+      throw new AppHttpException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        "A revoked device can't be renamed",
+      );
+    }
+    await this.prisma.registeredDevice.update({
+      where: { id: deviceId },
+      data: { label: label.trim() },
+    });
+    await this.audit.record({
+      action: 'DEVICE_RENAMED',
+      resourceType: 'RegisteredDevice',
+      resourceId: deviceId,
+      actorId: ownerId,
+      outcome: 'SUCCESS',
+      requestId: meta.requestId,
+    });
+    return this.toDto(await this.findOwned(ownerId, deviceId), parseDeviceCredential(cookie));
+  }
+
+  /**
+   * Records that this browser's own enrolled device opened TraceGH ("last seen"). Returns
+   * null when this browser holds no valid credential for the caller's account.
+   */
+  async markSeen(ownerId: string, cookie: string | undefined): Promise<DeviceDto | null> {
+    const verified = await this.verify(cookie, ownerId);
+    if (!verified) {
+      return null;
+    }
+    const now = new Date();
+    await this.prisma.registeredDevice.updateMany({
+      where: {
+        id: verified.deviceId,
+        revokedAt: null,
+        OR: [
+          { lastSeenAt: null },
+          { lastSeenAt: { lt: new Date(now.getTime() - SEEN_REFRESH_MS) } },
+        ],
+      },
+      data: { lastSeenAt: now },
+    });
+    return this.toDto(
+      await this.findOwned(ownerId, verified.deviceId),
+      parseDeviceCredential(cookie),
+    );
+  }
+
+  /**
+   * What TraceGH last recorded for one of the caller's own devices. Only points the device
+   * sent while sharing and that are still inside the retention window; never a live lookup.
+   */
+  async recovery(
+    ownerId: string,
+    deviceId: string,
+    cookie: string | undefined,
+  ): Promise<DeviceRecoveryDto> {
+    const now = new Date();
+    const device = await this.findOwned(ownerId, deviceId);
+    const retentionMs = this.config.RETENTION_HOURS * HOUR_MS;
+    const cutoff = new Date(now.getTime() - retentionMs);
+    const point = await this.prisma.locationPoint.findFirst({
+      where: {
+        deviceId,
+        capturedAt: { gte: cutoff },
+        session: {
+          ownerId,
+          OR: [
+            { historyEnabled: true },
+            { status: { in: ['PENDING', 'ACTIVE'] }, expiresAt: { gt: now } },
+          ],
+        },
+      },
+      orderBy: { capturedAt: 'desc' },
+      include: { session: { select: { status: true, expiresAt: true } } },
+    });
+
+    let lastPoint: DeviceRecoveryDto['lastPoint'];
+    if (point) {
+      const fromOpenSession =
+        (point.session.status === 'PENDING' || point.session.status === 'ACTIVE') &&
+        point.session.expiresAt > now;
+      lastPoint = {
+        state: 'AVAILABLE',
+        point: {
+          latitude: point.latitude,
+          longitude: point.longitude,
+          accuracyM: point.accuracyM,
+          capturedAt: point.capturedAt.toISOString(),
+          receivedAt: point.receivedAt.toISOString(),
+        },
+        keptUntil: new Date(point.capturedAt.getTime() + retentionMs).toISOString(),
+        removedAt: null,
+        fromOpenSession,
+      };
+    } else if (
+      device.lastKeptPointAt &&
+      device.lastKeptPointAt.getTime() + retentionMs <= now.getTime()
+    ) {
+      lastPoint = {
+        state: 'EXPIRED',
+        point: null,
+        keptUntil: null,
+        removedAt: new Date(device.lastKeptPointAt.getTime() + retentionMs).toISOString(),
+        fromOpenSession: false,
+      };
+    } else {
+      lastPoint = {
+        state: 'NONE',
+        point: null,
+        keptUntil: null,
+        removedAt: null,
+        fromOpenSession: false,
+      };
+    }
+    return {
+      device: this.toDto(device, parseDeviceCredential(cookie)),
+      lastPoint,
+      retentionHours: this.config.RETENTION_HOURS,
+    };
   }
 
   /** Revokes enrollment: the credential stops working and every open session ends now. */

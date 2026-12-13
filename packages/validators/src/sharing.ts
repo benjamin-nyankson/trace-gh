@@ -79,6 +79,16 @@ export function isWellFormedEnrollmentCode(code: string): boolean {
   return ENROLLMENT_CODE_PATTERN.test(code);
 }
 
+/**
+ * True when text contains something that looks like a phone number: 9 or more digits in a
+ * run, allowing spaces, dots, dashes, brackets and a leading +. Device names are shown to
+ * the people you share with, so they must not carry a number.
+ */
+export function containsPhoneNumber(text: string): boolean {
+  const runs = text.match(/\+?\d[\d\s().-]*\d/g) ?? [];
+  return runs.some((run) => run.replace(/\D/g, '').length >= 9);
+}
+
 /** am•••@example.com: enough to recognise an address you know, not to harvest it. */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@');

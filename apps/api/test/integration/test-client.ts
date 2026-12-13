@@ -58,8 +58,20 @@ export class TestClient {
     return this.capture(this.agent.get(path).set('Origin', TEST_APP_ORIGIN));
   }
 
-  post(path: string, body?: object): Promise<request.Response> {
-    return this.capture(this.withCsrf(this.agent.post(path)).send(body ?? {}));
+  post(
+    path: string,
+    body?: object,
+    headers: Record<string, string> = {},
+  ): Promise<request.Response> {
+    return this.capture(
+      this.withCsrf(this.agent.post(path))
+        .set(headers)
+        .send(body ?? {}),
+    );
+  }
+
+  patch(path: string, body?: object): Promise<request.Response> {
+    return this.capture(this.withCsrf(this.agent.patch(path)).send(body ?? {}));
   }
 
   delete(path: string, body?: object): Promise<request.Response> {

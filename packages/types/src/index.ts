@@ -164,10 +164,73 @@ export interface DeviceDto {
   status: 'PENDING' | 'ENROLLED' | 'REVOKED';
   /** True when this browser holds the device's credential. */
   isThisDevice: boolean;
+  /** Coarse browser and OS, such as "Chrome on Android", derived once at enrollment. */
+  platformLabel: string | null;
   enrolledAt: string | null;
+  /** Last time this device opened TraceGH or sent a point. */
   lastSeenAt: string | null;
   revokedAt: string | null;
   createdAt: string;
+  /** Sharing sessions from this device that are waiting or active. */
+  openSessionCount: number;
+  /** Names of viewers who accepted an active session from this device. */
+  sharingWith: string[];
+}
+
+/** Why there is, or is not, a last recorded point for a device. */
+export type LastPointState = 'AVAILABLE' | 'NONE' | 'EXPIRED';
+
+/**
+ * `GET /v1/devices/:id/recovery`: what TraceGH last recorded for one of your own devices.
+ * Never a live position: only points this device sent while sharing, and still retained.
+ */
+export interface DeviceRecoveryDto {
+  device: DeviceDto;
+  lastPoint: {
+    state: LastPointState;
+    /** Present only when state is AVAILABLE. */
+    point: LocationPointDto | null;
+    /** AVAILABLE: when the point will be deleted. */
+    keptUntil: string | null;
+    /** EXPIRED: when the last kept point passed the retention limit. */
+    removedAt: string | null;
+    /** True when the point comes from a session that is still open. */
+    fromOpenSession: boolean;
+  };
+  retentionHours: number;
+}
+
+export interface LostDeviceTimelineEntryDto {
+  type: 'LAST_POINT' | 'LAST_SEEN' | 'OPENED' | 'RESOLVED';
+  at: string;
+  /** RESOLVED: the owner's short resolution note. */
+  note: string | null;
+}
+
+/** A lost-device incident. Private to the device owner. */
+export interface LostDeviceIncidentDto {
+  id: string;
+  status: 'OPEN' | 'RESOLVED';
+  device: { id: string; label: string; platformLabel: string | null; revoked: boolean };
+  notes: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+  timeline: LostDeviceTimelineEntryDto[];
+}
+
+/**
+ * `POST /v1/lost-devices/:id/export`: a document for the owner to save or print. Location is
+ * left out unless the owner asks for it, and only while the point is still retained.
+ */
+export interface LostDeviceExportDto {
+  generatedAt: string;
+  timeZone: 'Africa/Accra';
+  incident: LostDeviceIncidentDto;
+  lastLocation: LocationPointDto | null;
+  locationIncluded: boolean;
+  disclaimer: string;
 }
 
 /** `POST /v1/devices`: the device plus its one-time enrollment code (shown once). */
