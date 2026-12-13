@@ -1,14 +1,14 @@
 # TraceGH — Implementation progress
 
-Status: Phase 4 COMPLETE (design gate approved; design system built and verified 2026-12-12). Waiting for the owner's approval before Phase 5.
+Status: Phase 5 COMPLETE (mapping built and verified 2026-12-13). Waiting for the owner's approval before Phase 6.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
 | 1 Foundation | COMPLETE | lint/format/typecheck/test/integration/build pass; fresh-copy frozen install pass; Docker Compose verified 2026-12-12 (see Phase 4 record); GitHub CI not executed (no remote) | Approved via "phase 2" (2026-12-12) |
 | 2 Database/auth | COMPLETE | format/lint/typecheck pass; 83 unit/e2e + 40 integration tests pass; clean-DB migration pass; fresh-copy frozen install pass; manual live Google OAuth pass (2026-12-12) | Approved via "phase 3" (2026-12-12) |
 | 3 Number intelligence | COMPLETE | format/lint/typecheck/build pass; 101 unit/e2e + 57 integration tests pass; frozen-lockfile install pass; built-API HTTP smoke pass | Approved via "phase 4" (2026-12-12) |
-| 4 Design gate/system | COMPLETE | 23 of 23 screens approved; format/lint/typecheck/test/build pass; web 16 unit tests + 26 Playwright browser tests (keyboard, layouts 1440/1024/768/390 in both themes, theme persistence, axe WCAG 2.1 AA) pass; frozen-lockfile install pass | Designs approved (2026-12-12); design system awaiting approval |
-| 5 Mapping | NOT_STARTED | Not run | Pending |
+| 4 Design gate/system | COMPLETE | 23 of 23 screens approved; format/lint/typecheck/test/build pass; web 16 unit tests + 26 Playwright browser tests (keyboard, layouts 1440/1024/768/390 in both themes, theme persistence, axe WCAG 2.1 AA) pass; frozen-lockfile install pass | Approved via "phase 5" (2026-12-12) |
+| 5 Mapping | COMPLETE | format/lint/typecheck/test/build pass; web 46 unit tests + 35 Playwright browser tests pass (2 consecutive clean runs + final run); frozen-lockfile install pass; live OpenFreeMap check in both themes at 1440/900/390 | Pending |
 | 6 Sharing | NOT_STARTED | Not run | Pending |
 | 7 Device recovery | NOT_STARTED | Not run | Pending |
 | 8 Fraud intelligence | NOT_STARTED | Not run | Pending |
@@ -21,7 +21,7 @@ Status: Phase 4 COMPLETE (design gate approved; design system built and verified
 TraceGH; Ghana; free POC; email/password + Google; dark and light, dark default; Claude Design all screens before integration; uploaded dashboard primary reference; phase-by-phase approval.
 
 ## Proposed decisions to verify
-Retention durations, session limits, risk aggregation threshold, hosting providers, map tile source, light palette and typography. Verify NCA allocation dataset, Ghana boundary license, Google credentials, free hosting terms, privacy obligations and trademark/name availability. No authorized telecom API established. Real subscriber tracking and identity lookup excluded. Evidence storage and email delivery conditional on safe free configuration.
+Retention durations, session limits, risk aggregation threshold, hosting providers, light palette and typography. Verify NCA allocation dataset, Google credentials, free hosting terms, privacy obligations and trademark/name availability. No authorized telecom API established. Real subscriber tracking and identity lookup excluded. Evidence storage and email delivery conditional on safe free configuration.
 
 ---
 
@@ -346,10 +346,92 @@ Docker 27.0.3 / Compose v2.28.1 installed by the owner. `infrastructure/docker/.
 - Carried over: git commit/push need authorization; email delivery decision; Phase 3 decisions 1-3 and 7.
 
 ### User approval (actual message/date)
-Design gate: "approved, record phase 4 approval" (2026-12-12), after each screen was approved individually. Design system build authorised: "yes, build the design system" (2026-12-12). Approval of the completed phase: pending.
+Design gate: "approved, record phase 4 approval" (2026-12-12), after each screen was approved individually. Design system build authorised: "yes, build the design system" (2026-12-12). Completed phase approved via "phase 5" (2026-12-12).
 
 ### Next eligible phase
 Phase 5, Mapping (MapLibre GL, free licensed tiles to be verified, Ghana regions, map layers), only after you approve Phase 4.
+
+---
+
+## Phase 5 record
+
+- **Phase / status / date:** Phase 5 Mapping / COMPLETE (awaiting approval) / 2026-12-13.
+- **Authorised by:** "phase 5" (2026-12-12), which also approved Phase 4.
+- **Scope:** map adapter, Ghana boundary data, layer controls, attribution, responsive map, public-place search, fallback on tile failure. No personal locations, sharing or Overview data (Phases 6-10).
+- **Housekeeping:** the "phase 5" message had also been typed into `apps/web/src/app/page.tsx` after `);`, which broke the file. That stray text was reverted (file restored to the committed version).
+
+### Tile and boundary source verification (2026-12-12)
+| Source | Terms checked | Result |
+|---|---|---|
+| OpenFreeMap public instance (`tiles.openfreemap.org`, styles `dark` and `positron`) | Home/FAQ, Terms of Service (updated 24 Nov 2026), Privacy Policy (updated 11 Dec 2026) | Free, no registration, API key or cookies; no view/request limits; commercial use allowed; attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" required; no automated bulk collection (offline downloads limited to 3,000 tiles/50 MB, which TraceGH does not do); no SLA, may be discontinued; Cloudflare CDN; access logs without IP addresses, error logs keep IP for 7 days. No billing. |
+| geoBoundaries gbOpen GHA ADM1 (simplified) | Metadata API | 16 regions, OpenStreetMap-derived, licence listed as CC BY-SA 2.0 with OSM copyright as licence source; used with OSM/geoBoundaries attribution. Provenance, hash and processing: `docs/data/ghana-regions.md`. |
+| Satellite / terrain | No free licensed source configured | Layers stay disabled with the reason shown. |
+| Place search | No geocoding service used | Local index of the 16 regions and their capitals (no Nominatim, whose usage policy forbids autocomplete). |
+
+### Acceptance result
+| Criterion | Result | Evidence |
+|---|---|---|
+| Ghana extent | PASS | Opens fitted to Ghana's bounds (zoom 5.5 at 460px height); whole country visible at 1440, 900 and 390px (live screenshots); "Show all of Ghana" returns to it; panning limited to West Africa. e2e "opens on the whole of Ghana", "zoom, rotate and reset". |
+| Zoom / rotate / fullscreen | PASS | Zoom buttons, keyboard rotation (Shift+arrows on the focused map) and Reset north (compass needle turns with the map), Full screen / Exit full screen via the Fullscreen API (button hidden where unsupported). e2e tests for each. Tilt disabled (2D only). |
+| Layer toggle | PASS | Regions and Roads toggles in the sidebar (desktop, mobile drawer) and an in-map layers menu on tablets; state shared in the UI store; the map reports actual layer visibility, asserted in e2e. Satellite/Terrain disabled with the reason announced. |
+| Fallback on tile failure | PASS | Style unreachable, style timeout (10 s) or 4 tile errors in 15 s switch to a local style with region outlines only, a "Base map unavailable" notice and Retry; Roads disabled meanwhile. Unit tests (fake map) + e2e for style down, tiles down and recovery. |
+| No private location leakage | PASS | Map never calls the Geolocation API (e2e spy, and `Permissions-Policy: geolocation=()` unchanged); requests go only to the app origin and the tile host, with no coordinate query parameters (e2e + live check); tile requests carry only tile z/x/y; region data served from our origin; search runs in the browser; no service-worker cache. The map shows no person's location in this phase. |
+| Attribution | PASS | OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors and geoBoundaries links on every map, also in fallback (MapLibre's own attribution control replaced by the design's). |
+| Responsive | PASS | 460px map at all widths; usable height ≥320px and no page overflow at 390px (e2e); legend closed by default on phones and raised above the two-line attribution. |
+| Accessibility | PASS | Map is a labelled region with keyboard instructions; search is an ARIA combobox (arrow keys, Enter, Escape); layer checkboxes have plain names with unavailable reasons as descriptions; axe WCAG 2.1 AA scan of the page including the map passes. |
+
+### Changed files
+- New: `apps/web/src/lib/map/` (`config.ts`, `places.ts`, `style.ts`, `adapter.ts`, `maplibre-loader.ts`, `map.test.ts`), `apps/web/src/components/map/` (`ghana-map.tsx`, `map-layers.tsx`, `place-search.tsx`, `map.test.tsx`), `apps/web/src/env.d.ts`, `apps/web/public/data/ghana-regions.geojson`, `apps/web/scripts/build-ghana-regions.mjs`, `apps/web/e2e/map.spec.ts`, `docs/data/ghana-regions.md`.
+- Changed: `map-controls.tsx` (bearing-aware compass, full-screen state, extra slot), `map-legend.tsx` (mobile offset), `ui-store.ts` (map layers, base-map offline flag), `design-system/reference.tsx` (live map + sidebar layers), `e2e/helpers.ts` (tile service stubbed for every browser test), `playwright.config.ts` (worker cap), `apps/web/package.json`, `pnpm-lock.yaml`, `apps/web/.env.example`, `README.md`, `.prettierignore` (generated GeoJSON), `PROGRESS.md`.
+- Dependencies (exact pins, all free/open source): `maplibre-gl` 6.22.0 (BSD-3-Clause), `@turf/bbox` 7.5.1 (MIT), dev `@types/geojson` 7946.0.16. No install scripts; minimum-release-age policy satisfied without exclusions.
+
+### Migrations
+None (web only).
+
+### Commands executed and exit codes (final run, repository root, 2026-12-13)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile --offline` | 0 | Lockfile up to date |
+| `pnpm format:check` | 0 | Clean |
+| `pnpm lint` | 0 | Clean |
+| `pnpm typecheck` | 0 | Clean |
+| `pnpm test` | 0 | constants 3, validators 31, web 46 (was 16), api 66 |
+| `pnpm build` | 0 | MapLibre worker emitted as a same-origin static asset |
+| `pnpm test:e2e` | 0 | 35 passed (26 earlier + 9 map tests) |
+| Live check against OpenFreeMap (scratch script, production build) | 0 | Status ready in dark and light; roads and regions visible; only app origin + `tiles.openfreemap.org` contacted; no coordinate parameters |
+
+### Fixes made during the phase
+- Map rendered blank: MapLibre's CSS sets `position: relative` on its container, overriding `absolute inset-0`; the container now sits in its own sized wrapper.
+- Ghana was cropped on wide maps: the pan limit (`maxBounds`) was too narrow, which stopped MapLibre zooming out; widened to West Africa.
+- Region names appeared twice (ours and the base map's); our label layer was removed.
+- Layer changes made while MapLibre was still loading were lost; the map now re-reads layers and theme once ready.
+- Sidebar Roads toggle didn't know the base map was offline; the offline flag moved to the shared UI store.
+- Layer checkbox names included the "Not available…" sentence; the reason is now a separate description.
+- Browser test flakiness under parallel software WebGL: workers capped at 50% of CPUs, pages wait for hydration (30 s) instead of the full load event, map tests have longer timeouts, and the zoom test waits for each animation to settle. Two consecutive full runs and the final run then passed.
+
+### Skipped checks and reasons
+- `pnpm test:integration`: not re-run; the API and database are unchanged in this phase.
+- GitHub CI: not executed (no remote). CI already runs the browser tests, which now stub the tile service, so CI needs no external network for maps.
+
+### Decisions and deviations (for review)
+1. **Tile provider: OpenFreeMap public instance.** Free, keyless, no cookies, commercial use allowed. It has no SLA and may be discontinued; the fallback keeps the map usable, and styles are configurable to switch to another provider or self-hosted tiles.
+2. **`MAP_STYLE_URL` is split per theme** as `NEXT_PUBLIC_MAP_STYLE_URL_DARK` / `_LIGHT` (public, non-secret, https only). Defaults: OpenFreeMap `dark` and `positron`.
+3. **Roads layer is now enabled** (decision deferred from the Overview review), because the free tiles include OpenStreetMap roads.
+4. **Search covers regions and regional capitals only,** and a capital shows its whole region. Wider place search would need a geocoding service whose policy allows it; none is configured.
+5. **Region boundaries:** geoBoundaries ADM1 (OSM-derived, share-alike). They are for orientation, not a legal boundary.
+6. **Offline fallback shows outlines without names** (no font download possible offline).
+7. **The map lives on `/design-system`** for now; the Overview, Live Tracking and other map screens use it when they are built.
+8. **Fallback thresholds:** 10 s style timeout, 4 tile errors within 15 s.
+
+### Blockers / decisions requiring approval
+- None for Phase 5.
+- Carried over: git push needs authorization (no remote); email delivery decision; Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
+
+### User approval (actual message/date)
+Pending.
+
+### Next eligible phase
+Phase 6, Sharing (device enrollment prerequisite, consent-based sessions, point ingestion, authorised socket streams, expiry and cleanup), only after you approve Phase 5.
 
 ---
 

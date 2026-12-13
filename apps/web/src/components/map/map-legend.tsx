@@ -10,7 +10,8 @@ export interface LegendItem {
   swatch: ReactNode;
 }
 
-/** Collapsible map legend: open on desktop, closed by default below 768px (approved Overview rule). */
+/** Collapsible map legend: open on desktop, closed by default below 768px (approved Overview rule).
+ * Sits higher on phones, where the attribution wraps to two lines. */
 export function MapLegend({
   items,
   title = 'Legend',
@@ -26,7 +27,7 @@ export function MapLegend({
     <details
       ref={ref}
       open
-      className="group absolute right-2.5 bottom-7.5 z-3 grid gap-1.5 rounded-md border border-border bg-surface/94 px-2.5 py-2 text-sm md:min-w-44"
+      className="group absolute right-2.5 bottom-11 z-3 md:bottom-7.5 grid gap-1.5 rounded-md border border-border bg-surface/94 px-2.5 py-2 text-sm md:min-w-44"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
         {title}

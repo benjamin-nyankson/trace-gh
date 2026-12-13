@@ -10,6 +10,8 @@ const PORT = Number(process.env['E2E_PORT'] ?? 3100);
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // Each map renders WebGL in software; capping workers keeps page loads within the timeouts.
+  workers: process.env['CI'] ? 2 : '50%',
   forbidOnly: Boolean(process.env['CI']),
   retries: 0,
   reporter: [['list']],

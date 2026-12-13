@@ -5,7 +5,6 @@ import {
   Clock,
   Flag,
   Inbox,
-  Map as MapIcon,
   Plus,
   Search,
   Smartphone,
@@ -18,8 +17,8 @@ import type { Role } from '@tracegh/constants';
 import { AppShell } from '@/components/shell/app-shell';
 import { PageHeader } from '@/components/shell/page-header';
 import { SharingBar } from '@/components/shell/sharing-bar';
-import { MapControls } from '@/components/map/map-controls';
-import { MapAttribution, MapLegend } from '@/components/map/map-legend';
+import { GhanaMap } from '@/components/map/ghana-map';
+import { MapLayersSection } from '@/components/map/map-layers';
 import { Badge, DemoTag } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { BarList } from '@/components/ui/bar-list';
@@ -72,6 +71,7 @@ export function DesignSystemReference(): ReactNode {
   return (
     <AppShell
       role={role}
+      sidebarExtra={<MapLayersSection />}
       sidebarFooter={
         <>
           <div>
@@ -442,55 +442,16 @@ export function DesignSystemReference(): ReactNode {
       </Section>
 
       <Section
-        title="Map controls"
-        description="The map itself (MapLibre) arrives in Phase 5. Controls and legend are ready."
+        title="Map"
+        description="MapLibre with OpenFreeMap tiles and local region outlines. Layers are in the sidebar (layers button on tablets). Search covers public places only."
       >
-        <div className="relative min-h-80 overflow-hidden rounded-lg border border-border bg-inset">
-          <MapControls
-            onZoomIn={noop}
-            onZoomOut={noop}
-            onResetBearing={noop}
-            onResetView={noop}
-            onFullscreen={noop}
-          />
-          <div className="absolute inset-0 grid place-items-center text-muted">
-            <span className="flex items-center gap-2">
-              <MapIcon aria-hidden="true" className="size-4" />
-              Map area
-            </span>
-          </div>
-          <MapLegend
-            items={[
-              { key: 'you', label: 'Your device', swatch: <Dot className="bg-accent-fg" /> },
-              {
-                key: 'shared',
-                label: 'Shared with you',
-                swatch: <Dot className="bg-primary-fg" />,
-              },
-              {
-                key: 'stale',
-                label: 'Not live (stale)',
-                swatch: <Dot className="border-2 border-dashed border-muted" />,
-              },
-            ]}
-          />
-          <MapAttribution>Boundaries: geoBoundaries (CC BY-SA 2.0)</MapAttribution>
-        </div>
+        <GhanaMap className="h-[460px]" />
         <Inset className="mt-3 text-sm text-muted">
-          Satellite and Terrain stay disabled: no free licensed imagery is configured.
+          Satellite and Terrain stay disabled: no free licensed imagery is configured. If the tile
+          service can&apos;t be reached, the map switches to region outlines only.
         </Inset>
       </Section>
     </AppShell>
-  );
-}
-
-function noop(): void {
-  // Demo only.
-}
-
-function Dot({ className }: { className: string }): ReactNode {
-  return (
-    <span aria-hidden="true" className={`inline-block size-3 shrink-0 rounded-full ${className}`} />
   );
 }
 

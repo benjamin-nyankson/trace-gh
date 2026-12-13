@@ -166,6 +166,25 @@ All routes need a signed-in session; mutations need the CSRF header.
   `pnpm --filter @tracegh/api db:import-allocations <path>`. Earlier allocations close
   where the new snapshot starts.
 
+## Mapping (Phase 5)
+
+- **Map library:** MapLibre GL JS 6, loaded only in the browser. Screens use the map adapter in
+  `apps/web/src/lib/map/adapter.ts`, never MapLibre directly.
+- **Tiles:** the OpenFreeMap public instance (OpenStreetMap data): free, no API key, no cookies,
+  commercial use allowed, attribution required. Terms checked 2026-12-12. Styles can be overridden
+  with `NEXT_PUBLIC_MAP_STYLE_URL_DARK` and `NEXT_PUBLIC_MAP_STYLE_URL_LIGHT` (see
+  `apps/web/.env.example`).
+- **Region outlines:** geoBoundaries Ghana ADM1, 16 regions, served from the app itself. Provenance,
+  licence and rebuild steps: [docs/data/ghana-regions.md](docs/data/ghana-regions.md).
+- **Fallback:** if the tile service can't be reached (style fails or tiles keep failing), the map
+  switches to region outlines only and offers Retry.
+- **Search:** public places only (the 16 regions and their capitals), matched in the browser.
+  Nothing is sent to a geocoding service.
+- **Layers:** Regions and Roads can be toggled; Satellite and Terrain stay disabled because no free
+  licensed imagery is configured.
+- **Privacy:** the map never requests the device location, and tile requests carry only tile
+  coordinates. Browser tests stub the tile service, so they make no external requests.
+
 ## Security notes
 
 - Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.
