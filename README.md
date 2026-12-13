@@ -278,6 +278,28 @@ them, and nobody else ever sees who sent a report or what it says.
 
 Evidence uploads stay disabled: there is no safe private storage.
 
+## Synthetic telecom lab (Phase 9)
+
+A sandbox that shows, with made-up towers and devices, why network positioning is approximate.
+Everything is fictional: no real towers, places, coordinates, networks or phone numbers.
+
+- **Scenarios:** `GET/POST /v1/simulation/scenarios`, `GET/DELETE /v1/simulation/scenarios/:id`.
+  Create from a template (`DENSE_URBAN`, `HIGHWAY_CORRIDOR`, `RURAL_SPARSE`) and a seed;
+  optional `towerCount`/`deviceCount` (1-20) and `ticks` (10-600). Up to 10 scenarios per user.
+  Names are letters, numbers and spaces (up to 40) and are rejected if they contain a phone
+  number. Each user sees only their own scenarios; admins have no extra access.
+- **Deterministic:** the same template, seed and sizes always generate the same layout
+  (`generateLayout` in `@tracegh/validators`), and playback is computed per tick in the browser
+  (`frameAt`), so Reset replays exactly the same run. No telemetry is stored.
+- **Grid only:** positions are unitless grid units (0-100), never latitude/longitude; database
+  CHECK constraints reject coordinate keys and real-looking labels.
+- **Isolated:** the simulation module imports no sharing, device, number or report code, makes
+  no network or telecom calls, and its tables reference only the scenario owner.
+- **Labelled:** every response carries `synthetic: true` and the `SYNTHETIC SIMULATION`
+  watermark; the lab view has a striped banner, a SIMULATION watermark and a SYNTHETIC tag.
+  Reference view: `/design-system/lab` (runs locally, no API calls). The signed-in lab screen
+  is built in Phase 10.
+
 ## Security notes
 
 - Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.

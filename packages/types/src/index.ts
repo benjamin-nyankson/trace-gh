@@ -495,3 +495,43 @@ export interface NotificationDto {
 export interface NotificationPageMeta extends CursorPageMeta {
   unreadCount: number;
 }
+
+/** Synthetic telecom lab (Phase 9). Grid units only; never real coordinates. */
+export type SimulationTemplateCode = 'DENSE_URBAN' | 'HIGHWAY_CORRIDOR' | 'RURAL_SPARSE';
+
+export interface SimulationScenarioSummaryDto {
+  id: string;
+  name: string;
+  template: SimulationTemplateCode;
+  seed: number;
+  towerCount: number;
+  deviceCount: number;
+  ticks: number;
+  /** Always true: lab data is fictional. */
+  synthetic: true;
+  watermark: string;
+  createdAt: string;
+}
+
+export interface SimulationTowerDto {
+  label: string;
+  x: number;
+  y: number;
+  radius: number;
+}
+
+export interface SimulationDeviceDto {
+  label: string;
+  waypoints: { x: number; y: number }[];
+}
+
+export interface SimulationScenarioDto extends SimulationScenarioSummaryDto {
+  gridSize: number;
+  towers: SimulationTowerDto[];
+  devices: SimulationDeviceDto[];
+}
+
+export interface SimulationListMeta {
+  limit: number;
+  remaining: number;
+}

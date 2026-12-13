@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 8 COMPLETE (fraud intelligence built and verified 2026-12-13). Waiting for the owner's approval before Phase 9.
+Status: Phase 9 COMPLETE (synthetic telecom lab built and verified 2026-12-13). Waiting for the owner's approval before Phase 10.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -11,8 +11,8 @@ Status: Phase 8 COMPLETE (fraud intelligence built and verified 2026-12-13). Wai
 | 5 Mapping | COMPLETE | format/lint/typecheck/test/build pass; web 46 unit tests + 35 Playwright browser tests pass (2 consecutive clean runs + final run); frozen-lockfile install pass; live OpenFreeMap check in both themes at 1440/900/390 | Approved via "phase 6" (2026-12-13) |
 | 6 Sharing | COMPLETE | format/lint/typecheck/test/build pass; 174 unit/e2e tests (validators 41, web 59, API 71, constants 3) + 86 integration tests (29 new sharing) + 35 Playwright tests pass; clean-DB migration pass; frozen-lockfile install pass; live two-account smoke through the web proxy pass | Approved via "phase 7" (2026-12-13) |
 | 7 Device recovery | COMPLETE | format/lint/typecheck/test/build pass; 179 unit/e2e tests (validators 43, web 59, API 74, constants 3) + 103 integration tests (16 new device recovery, 1 new schema) + 35 Playwright tests pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 8" (2026-12-13) |
-| 8 Fraud intelligence | COMPLETE | format/lint/typecheck/test/build pass; 188 unit/e2e tests (validators 45, web 59, API 81, constants 3) + 121 integration tests (16 new fraud, 2 new schema) + 35 Playwright tests pass; clean-DB migration, legacy-data migration and schema-drift checks pass; frozen-lockfile install pass | Pending |
-| 9 Synthetic lab | NOT_STARTED | Not run | Pending |
+| 8 Fraud intelligence | COMPLETE | format/lint/typecheck/test/build pass; 188 unit/e2e tests (validators 45, web 59, API 81, constants 3) + 121 integration tests (16 new fraud, 2 new schema) + 35 Playwright tests pass; clean-DB migration, legacy-data migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 9" (2026-12-13) |
+| 9 Synthetic lab | COMPLETE | format/lint/typecheck/test/build pass; 200 unit tests (validators 53, web 63, API 81, constants 3) + 132 integration tests (11 new lab) + 40 Playwright tests (5 new lab) pass; clean-DB migration, legacy-row migration and schema-drift checks pass; frozen-lockfile install pass | Pending |
 | 10 Dashboard | NOT_STARTED | Not run | Pending |
 | 11 Security/privacy | NOT_STARTED | Not run | Pending |
 | 12 Release | NOT_STARTED | Not run | Pending |
@@ -667,10 +667,82 @@ Integration tests ran on the disposable PostgreSQL 18 cluster in the scratch fol
 - Carried over: email delivery (blocks reporting, disputes and sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
 
 ### User approval (actual message/date)
+"phase 9" (2026-12-13), after the Phase 8 handoff and commit `96d8884`.
+
+### Next eligible phase
+Phase 9, Synthetic telecom lab (started 2026-12-13).
+
+---
+
+## Phase 9 record
+
+### Phase / status / date
+Phase 9, Synthetic telecom lab. COMPLETE, 2026-12-13. Waiting for owner approval.
+
+### Scope and acceptance criteria
+IMPLEMENTATION.md: "Build isolated seeded scenarios, fictional devices/towers, coverage circles, illustrative uncertainty and movement animation. No real numbers, tower datasets or network interfaces. Acceptance: deterministic reset, explicit simulation watermark, isolation from live records, no external calls." API contract: create/list/read/delete own scenarios under `/v1/simulation/scenarios`, validate schema, cap size, prefer local deterministic simulation over stored telemetry. Approved screen 19 limits: 10 scenarios per user, 20 towers and 20 devices each; names or labels that look like phone numbers are rejected.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Deterministic reset | PASS | Engine: same seed gives identical layouts and identical frames for all 121 ticks on a second run (`simulation.test.ts`). API: two scenarios with the same seed store identical towers/devices, equal to `generateLayout` (integration "is deterministic"). Web: after Play/Pause and Reset, device positions equal tick 0, and stepping 5 ticks reproduces the earlier tick-5 frame (`lab.test.tsx`, e2e `lab.spec.ts`). |
+| Explicit simulation watermark | PASS | Every API response has `synthetic: true` and `watermark: "SYNTHETIC SIMULATION"`. Lab view: sticky striped "SYNTHETIC SIMULATION" banner, SIMULATION watermark, SYNTHETIC tag, "not to any real scale" note, legend marking coverage and uncertainty as illustrative (unit + e2e tests). |
+| Isolation from live records | PASS | Creating and reading a scenario leaves devices, sessions, notifications, reports and lookup history untouched (all 0); simulation tables' only foreign keys are scenario → owner and tower/device → scenario (integration, checked in `information_schema`). Other users and admins get 404 and an empty list. Module imports no sharing/numbers/reports/lost-devices/notifications code (static test). Grid-only DB checks reject `lat`/`lng` keys and real-looking labels. |
+| No external calls | PASS | Static test: no `fetch(`, `node:http(s)`, `node:net`, `node:dgram`, axios or socket.io in the simulation module or engine. E2e: the lab view makes no request outside the app's own origin during load, play, reset and step. |
+| No real numbers, towers or network interfaces | PASS | Names with phone numbers rejected (400) in DTO, service and engine schema; unknown fields such as `msisdn` rejected (400); only three fictional templates; no tower dataset or telecom interface exists. |
+| Coverage circles, illustrative uncertainty, movement animation | PASS | Dashed coverage circles per tower; uncertainty ellipse shrinks with more towers in range (elongated across the baseline with two towers; none outside coverage); devices walk seeded closed loops with a 15-tick trail; Play/Pause, Step, 0.5×–4× speed, confirmed Reset, tick counter and progress bar. |
+| Size caps | PASS | 21 towers/devices or 601 ticks rejected; 20 × 20 accepted; 12 concurrent creates give exactly 10 × 201 and 2 × 409 (per-user row lock). |
+
+### Changed files
+- New: `packages/validators/src/simulation.ts` (+ test), `apps/api/src/simulation/` (module, controller, service, DTOs), `apps/api/prisma/migrations/20261214150000_telecom_lab/`, `apps/api/test/simulation.integration-spec.ts`, `apps/web/src/lib/simulation/playback.ts`, `apps/web/src/components/lab/` (lab map, controls, banner, preview, tests), `apps/web/src/app/design-system/lab/page.tsx`, `apps/web/e2e/lab.spec.ts`.
+- Changed: `packages/constants/src/index.ts` (simulation limits, templates, speeds, watermark), `packages/types/src/index.ts` (simulation DTOs), `packages/validators/src/index.ts`, `apps/api/prisma/schema.prisma`, `apps/api/src/app.module.ts`, `apps/api/src/users/me.service.ts` (export includes scenario configuration), `apps/web/src/app/globals.css` (lab grid tokens from the approved design), `README.md`, `PROGRESS.md`.
+
+### Migrations
+`20261214150000_telecom_lab`: deletes scenario rows that break the new rules (none existed: the tables were created empty in Phase 2 and never written), adds an `(ownerId, createdAt)` index, unique labels per scenario, and CHECK constraints (name 1-40 letters/numbers/spaces, seed ≥ 0, known template and numeric ticks in the configuration, tower label `T-NN` and device label `SIM-X`, grid coordinates 0-100 with no latitude/longitude keys, coverage radius ≤ 100, 1-8 waypoints). Checked three ways: fresh databases in every integration run; `prisma migrate deploy` + `prisma migrate diff` on a scratch database (empty); a scratch database at the Phase 8 schema with one valid and one invalid scenario (valid kept, invalid and its tower removed). Scratch databases dropped; leftover test databases: 0.
+
+### Commands executed and exit codes
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile --offline` | 0 | No dependency changes |
+| `pnpm format:check` | 0 | After formatting new files |
+| `pnpm lint` | 0 | After fixing 3 errors in new code (2 needless `Number()` calls, 1 `let`) |
+| `pnpm typecheck` | 0 | |
+| `pnpm test` | 0 | constants 3, validators 53 (8 new), web 63 (4 new), API 81 |
+| `pnpm build` | 0 | |
+| Integration (`vitest.integration.config.ts`, disposable PostgreSQL 18) | 0 | 132/132 in 133 s (11 new) |
+| `playwright test` (web, built app) | 0 | 40/40 (5 new: lab journey, plus layout and axe at 1440/390 in both themes) |
+| Migration checks (see above) | 0 | |
+
+### Test results and manual verification
+- Screenshot of `/design-system/lab` at 1440px (dark) compared with approved screen 19: banner, dashed lab frame, watermark, tag, legend, controls and device panel match the design's hierarchy.
+- The web unit test for play/reset first timed out (5 s) when the whole workspace ran in parallel; it passed alone. Its timeout is now 30 s, like other slow jsdom tests; it then passed in the full run.
+- The first e2e run failed 5 lab tests: the reference page didn't use the app shell, which sets the readiness signal the tests wait for. The page now uses the shell (as in the design). The off-origin check then flagged the page's own first load (checked before the page had an address); it now compares against the app's host after loading. 40/40 passed after both fixes.
+
+### Skipped checks and reasons
+- GitHub CI: no remote.
+- Signed-in lab screen with the API (scenario list, create form, delete): Phase 10 (dashboard and screen integration), like the other screens; the API and the playback components are ready for it.
+
+### Security/privacy checks
+- No phone numbers, real coordinates, place names or tower data accepted or stored; DB constraints back this up.
+- Owner-only access; admins get 404. CSRF on create and delete. Audit: `SIMULATION_SCENARIO_CREATED`, `SIMULATION_SCENARIO_DELETED` (IDs only).
+- Scenarios are in the account export and are deleted with the account (cascade).
+
+### Decisions and deviations (for owner review)
+1. **Engine in `@tracegh/validators`:** the seeded generator and frame model are pure functions shared by the API (generates and stores layouts) and the browser (plays them). Placed beside the shared validation rules instead of adding a new package; it has no I/O.
+2. **Layouts stored, frames computed:** towers and device paths are stored; positions per tick are computed in the browser and never stored, following "prefer local deterministic simulation rather than storing telemetry". Reset needs no server call.
+3. **Three templates only**, with optional tower/device counts (1-20) and length (10-600 ticks, default 120 at 2 ticks per second). No free-form tower placement, so no one can enter real tower positions.
+4. **Name rule:** letters, numbers and spaces, up to 40; any run of 9 or more digits is treated as a phone number (same rule as device names).
+5. **Illustrative estimate:** weighted centre of the towers in range with an uncertainty ellipse that shrinks with more towers (60%, 35%, 20% of the mean radius for 1, 2, 3+ towers). It explains approximation; it is not a model of any real network.
+6. **Reference view at `/design-system/lab`:** runs the approved example (Dense urban grid, seed 1042) locally with no API calls, inside the app shell. The signed-in `/lab` screen comes in Phase 10.
+
+### Blockers / decisions requiring approval
+- None for Phase 9.
+- Carried over: email delivery (blocks reporting, disputes and sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
+
+### User approval (actual message/date)
 Pending.
 
 ### Next eligible phase
-Phase 9, Synthetic telecom lab, only after you approve Phase 8.
+Phase 10, Dashboard/reporting, only after you approve Phase 9.
 
 ---
 

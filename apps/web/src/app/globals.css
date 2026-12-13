@@ -28,6 +28,10 @@
   /* Synthetic simulation only (Telecom Lab): visibly separate from real data. */
   --sim: #a78bfa;
   --sim-fill: #7c3aed;
+  --lab-bg: #2b3036;
+  --lab-grid: #3a4048;
+  --lab-grid2: #464d56;
+  --lab-text: #c9ced6;
   color-scheme: dark;
 }
 
@@ -51,6 +55,10 @@
   --scrim: rgb(2 10 15 / 0.45);
   --sim: #6d28d9;
   --sim-fill: #6d28d9;
+  --lab-bg: #e4e6ea;
+  --lab-grid: #d2d5db;
+  --lab-grid2: #bfc3ca;
+  --lab-text: #3f4650;
   color-scheme: light;
 }
 
@@ -74,6 +82,10 @@
   --color-scrim: var(--scrim);
   --color-sim: var(--sim);
   --color-sim-fill: var(--sim-fill);
+  --color-lab-bg: var(--lab-bg);
+  --color-lab-grid: var(--lab-grid);
+  --color-lab-grid2: var(--lab-grid2);
+  --color-lab-text: var(--lab-text);
 
   --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;

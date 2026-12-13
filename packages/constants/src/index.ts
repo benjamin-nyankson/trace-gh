@@ -354,3 +354,58 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 /** Notifications are kept for 30 days (approved screen 17). */
 export const NOTIFICATION_RETENTION_DAYS = 30;
+
+/**
+ * Synthetic telecom lab (Phase 9). Everything is fictional and generated from a seed on a
+ * unitless grid; no real towers, places, coordinates or phone numbers. Limits approved with
+ * screen 19 (2026-12-12): 10 scenarios per user, 20 towers and 20 devices each.
+ */
+export const SIMULATION_LIMITS = {
+  maxScenariosPerUser: 10,
+  maxTowers: 20,
+  maxDevices: 20,
+  minTicks: 10,
+  maxTicks: 600,
+  nameMaxLength: 40,
+  seedMax: 2_147_483_647,
+  /** The grid is gridSize × gridSize units, not to any real scale. */
+  gridSize: 100,
+  /** Ticks of movement trail drawn behind each device. */
+  trailTicks: 15,
+} as const;
+
+export const SIMULATION_TEMPLATES = {
+  DENSE_URBAN: {
+    label: 'Dense urban',
+    description: 'Towers close together. Small uncertainty.',
+    towers: 5,
+    devices: 4,
+    ticks: 120,
+  },
+  HIGHWAY_CORRIDOR: {
+    label: 'Highway corridor',
+    description: 'Towers in a line, devices moving along it.',
+    towers: 4,
+    devices: 3,
+    ticks: 120,
+  },
+  RURAL_SPARSE: {
+    label: 'Rural sparse',
+    description: 'Towers far apart. Large uncertainty.',
+    towers: 2,
+    devices: 2,
+    ticks: 120,
+  },
+} as const;
+export type SimulationTemplate = keyof typeof SIMULATION_TEMPLATES;
+export const SIMULATION_TEMPLATE_CODES = Object.keys(SIMULATION_TEMPLATES) as SimulationTemplate[];
+
+/** Playback speeds offered by the lab controls (ticks per second at 1× is 2). */
+export const SIMULATION_SPEEDS = [0.5, 1, 2, 4] as const;
+export type SimulationSpeed = (typeof SIMULATION_SPEEDS)[number];
+export const SIMULATION_TICKS_PER_SECOND = 2;
+
+/** Shown on every lab screen, map and API response. */
+export const SIMULATION_WATERMARK = 'SYNTHETIC SIMULATION';
+export const SIMULATION_NOTICE =
+  'Fictional towers and devices on a made-up grid. No real network data, places or phone numbers.';

@@ -503,7 +503,7 @@ model SimulationScenario {
   devices SimulatedDevice[]
   towers  SimulatedTower[]
 
-  @@index([ownerId])
+  @@index([ownerId, createdAt])
   @@map("simulation_scenarios")
 }
 
@@ -517,6 +517,7 @@ model SimulatedDevice {
 
   scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
 
+  @@unique([scenarioId, syntheticLabel])
   @@index([scenarioId])
   @@map("simulated_devices")
 }
@@ -532,6 +533,7 @@ model SimulatedTower {
 
   scenario SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
 
+  @@unique([scenarioId, syntheticLabel])
   @@index([scenarioId])
   @@map("simulated_towers")
 }

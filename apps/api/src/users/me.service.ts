@@ -192,7 +192,7 @@ export class MeService {
       }),
       this.prisma.simulationScenario.findMany({
         where: { ownerId: userId },
-        select: { id: true, name: true, seed: true, createdAt: true },
+        select: { id: true, name: true, seed: true, configuration: true, createdAt: true },
       }),
     ]);
 

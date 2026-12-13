@@ -17,6 +17,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { NumbersModule } from './numbers/numbers.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { SimulationModule } from './simulation/simulation.module.js';
 import { SharingModule } from './sharing/sharing.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -52,6 +53,7 @@ export class AppModule {
         SharingModule,
         LostDevicesModule,
         ReportsModule,
+        SimulationModule,
         HealthModule,
       ],
       // Guard order: rate limit -> CSRF -> authentication -> role authorization.
