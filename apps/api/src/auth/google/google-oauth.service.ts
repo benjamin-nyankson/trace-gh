@@ -4,6 +4,8 @@ import { type OAuthResultReason, PROPOSED_AUTH_DEFAULTS } from '@tracegh/constan
 import { normalizeEmail } from '@tracegh/validators';
 import { AuditService } from '../../audit/audit.service.js';
 import { randomToken, safeEqual } from '../../common/crypto.js';
+import { coarseUserAgentLabel } from '../../common/user-agent.js';
+import { NotificationsService } from '../../notifications/notifications.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { RequestMeta } from '../auth-context.js';
 import { TokenService } from '../token.service.js';
@@ -39,6 +41,7 @@ export class GoogleOAuthService {
     private readonly tokens: TokenService,
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   isConfigured(): boolean {
@@ -108,6 +111,11 @@ export class GoogleOAuthService {
         return { kind: 'error', reason: 'account_suspended' };
       }
       await this.record('AUTH_OAUTH_LOGIN', 'SUCCESS', meta, linked.user.id);
+      await this.notifications.notify(linked.user.id, {
+        type: 'NEW_SIGN_IN',
+        platformLabel: coarseUserAgentLabel(meta.userAgent),
+        method: 'GOOGLE',
+      });
       return { kind: 'success', userId: linked.user.id };
     }
 

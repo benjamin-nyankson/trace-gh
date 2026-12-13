@@ -1,10 +1,22 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { ERROR_CODES, PROPOSED_RETENTION_DEFAULTS } from '@tracegh/constants';
+import {
+  ERROR_CODES,
+  PROPOSED_RETENTION_DEFAULTS,
+  type ReportSignalLabel,
+} from '@tracegh/constants';
 import type { CursorPageMeta, LookupHistoryItemDto } from '@tracegh/types';
 import { AppHttpException } from '../common/app-http.exception.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface LookupHistoryEntry {
+  kind: 'LOOKUP' | 'SCAM_CHECK';
+  /** Masked only; raw numbers are never stored. */
+  maskedNumber: string;
+  originalProvider: string | null;
+  reportLabel: ReportSignalLabel | null;
+}
 
 /**
  * Opt-in lookup history: masked numbers only, owner-scoped, and kept for the proposed
@@ -26,13 +38,9 @@ export class LookupHistoryService {
     return result.count;
   }
 
-  async record(
-    userId: string,
-    maskedNumber: string,
-    originalProvider: string | null,
-  ): Promise<void> {
+  async record(userId: string, entry: LookupHistoryEntry): Promise<void> {
     await this.purgeExpired();
-    await this.prisma.lookupHistory.create({ data: { userId, maskedNumber, originalProvider } });
+    await this.prisma.lookupHistory.create({ data: { userId, ...entry } });
   }
 
   async list(
@@ -63,8 +71,10 @@ export class LookupHistoryService {
     return {
       items: page.map((row) => ({
         id: row.id,
+        kind: row.kind === 'SCAM_CHECK' ? 'SCAM_CHECK' : 'LOOKUP',
         maskedNumber: row.maskedNumber,
         originalProvider: row.originalProvider,
+        reportLabel: (row.reportLabel as ReportSignalLabel | null) ?? null,
         createdAt: row.createdAt.toISOString(),
       })),
       meta: { nextCursor: rows.length > limit && last ? last.id : null, limit },

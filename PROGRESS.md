@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 7 COMPLETE (device recovery built and verified 2026-12-13). Waiting for the owner's approval before Phase 8.
+Status: Phase 8 COMPLETE (fraud intelligence built and verified 2026-12-13). Waiting for the owner's approval before Phase 9.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -10,8 +10,8 @@ Status: Phase 7 COMPLETE (device recovery built and verified 2026-12-13). Waitin
 | 4 Design gate/system | COMPLETE | 23 of 23 screens approved; format/lint/typecheck/test/build pass; web 16 unit tests + 26 Playwright browser tests (keyboard, layouts 1440/1024/768/390 in both themes, theme persistence, axe WCAG 2.1 AA) pass; frozen-lockfile install pass | Approved via "phase 5" (2026-12-12) |
 | 5 Mapping | COMPLETE | format/lint/typecheck/test/build pass; web 46 unit tests + 35 Playwright browser tests pass (2 consecutive clean runs + final run); frozen-lockfile install pass; live OpenFreeMap check in both themes at 1440/900/390 | Approved via "phase 6" (2026-12-13) |
 | 6 Sharing | COMPLETE | format/lint/typecheck/test/build pass; 174 unit/e2e tests (validators 41, web 59, API 71, constants 3) + 86 integration tests (29 new sharing) + 35 Playwright tests pass; clean-DB migration pass; frozen-lockfile install pass; live two-account smoke through the web proxy pass | Approved via "phase 7" (2026-12-13) |
-| 7 Device recovery | COMPLETE | format/lint/typecheck/test/build pass; 179 unit/e2e tests (validators 43, web 59, API 74, constants 3) + 103 integration tests (16 new device recovery, 1 new schema) + 35 Playwright tests pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Pending |
-| 8 Fraud intelligence | NOT_STARTED | Not run | Pending |
+| 7 Device recovery | COMPLETE | format/lint/typecheck/test/build pass; 179 unit/e2e tests (validators 43, web 59, API 74, constants 3) + 103 integration tests (16 new device recovery, 1 new schema) + 35 Playwright tests pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 8" (2026-12-13) |
+| 8 Fraud intelligence | COMPLETE | format/lint/typecheck/test/build pass; 188 unit/e2e tests (validators 45, web 59, API 81, constants 3) + 121 integration tests (16 new fraud, 2 new schema) + 35 Playwright tests pass; clean-DB migration, legacy-data migration and schema-drift checks pass; frozen-lockfile install pass | Pending |
 | 9 Synthetic lab | NOT_STARTED | Not run | Pending |
 | 10 Dashboard | NOT_STARTED | Not run | Pending |
 | 11 Security/privacy | NOT_STARTED | Not run | Pending |
@@ -588,10 +588,89 @@ Integration tests ran on the disposable PostgreSQL 18 cluster in the scratch fol
 - Carried over: email delivery (blocks sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
 
 ### User approval (actual message/date)
-Pending.
+"phase 8" (2026-12-13).
 
 ### Next eligible phase
 Phase 8, Fraud intelligence, only after you approve Phase 7.
+
+---
+
+## Phase 8 record
+
+- **Status:** COMPLETE (2026-12-13). Waiting for owner approval.
+- **Scope:** reporting, moderation of reports and disputes, reporter correction / withdrawal / one re-review, the scam check and neutral labels, regional totals with suppression, and in-app notifications (reports, disputes, sharing, sign-ins). API only; screens 14-17 and 21 are built in Phase 10.
+- **Acceptance criteria (IMPLEMENTATION.md):** unreviewed reports excluded, duplicate/spam limits, moderation authorization, withdrawal/correction, no personal data in public responses; regional aggregate only with valid region data and threshold.
+
+### Acceptance result
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Unreviewed reports excluded | PASS | Only reports approved in the last 12 months, not set aside by an upheld dispute, count; pending, rejected and withdrawn never do. Tested through the scam check and the number lookup, including approvals backdated past 12 months |
+| Duplicate / spam limits | PASS | One pending report per number per reporter (409 with the existing reference, plus a partial unique index); 5 reports and 3 disputes per account per day (429); one counting report per reporter, so one account can't move a label; one open dispute per number per requester; scam checks and disputes share the lookup limits; verified email required |
+| Moderation authorization | PASS | USER gets 403 on every moderation route; MODERATOR and ADMIN allowed; moderators get 404 for their own reports and for disputes they raised or that cover their reports; a re-review goes to a different moderator; reasons of 10-500 characters required; each item decided once (409); decisions audited in the same transaction |
+| Withdrawal / correction | PASS | Pending reports can be corrected (not the number); withdrawal works at any stage and deletes the text at once; one re-review request per not-approved report within 30 days; not-approved text hidden after 30 days and deleted by the sweep |
+| No personal data in public responses | PASS | Scam check, lookup summary and region totals carry no reporter, text, reference or exact count; moderators never see reporter or requester identity; numbers in report and dispute text are replaced before storage; notifications refuse coordinate, number and email keys and were checked for coordinates, emails and raw user agents |
+| Regional aggregate only with valid data and threshold | PASS | Uses only the region a reporter chose (checked against the 16 ISO 3166-2:GH codes in the API and the database); counts distinct reporters; regions under 10 are suppressed (`reportCount: null`); never inferred from a number |
+
+### Changed files
+- **Migration:** `apps/api/prisma/migrations/20261214090000_fraud_intelligence/migration.sql`; `apps/api/prisma/schema.prisma` (report reference, region, redaction count and lifecycle times, nullable text; dispute reference, number key, moderator and decision reason, `ReportDisputeItem` link table; lookup-history kind and label; notification index)
+- **New, API:** `apps/api/src/reports/` (`reports.module.ts`, `reports.controller.ts`, `reports.service.ts`, `disputes.controller.ts`, `disputes.service.ts`, `moderation.controller.ts`, `moderation.service.ts`, `reports-cleanup.service.ts`, `report-input.ts`, `reference.ts`, `reports.spec.ts`, `dto/reports.dto.ts`, `dto/moderation.dto.ts`); `apps/api/src/notifications/` (`notifications.module.ts`, `notifications.controller.ts`, `notifications.service.ts`, `dto/notifications.dto.ts`); `apps/api/test/fraud.integration-spec.ts`
+- **Modified, API:** `src/app.module.ts`; `src/numbers/report-signal.service.ts` (counting rule, no exact counts), `numbers.service.ts`, `numbers.module.ts`, `lookup-history.service.ts`, `dto/numbers.dto.ts`, `numbers.spec.ts`; `src/auth/auth-context.ts`, `auth/decorators/current-auth.decorator.ts`, `auth/auth.service.ts`, `auth/google/google-oauth.service.ts` (sign-in notifications); `src/sharing/sessions.service.ts`, `sharing/sharing-lifecycle.service.ts`, `sharing/sharing.spec.ts` (sharing notifications); `src/users/me.service.ts` (export); `src/config/env.ts` (`REPORTS_CLEANUP_INTERVAL_SECONDS`), `.env.example`; `test/numbers.integration-spec.ts`, `test/schema.integration-spec.ts`
+- **Shared:** `packages/constants/src/index.ts` (categories, statuses, limits, regions, notification types, disclaimers); `packages/types/src/index.ts` (report, dispute, moderation, region and notification DTOs; `ReportSummaryDto` now `{ label, disputeUnderReview }`); `packages/validators/src/reports.ts` (+`reports.test.ts`; `redactPhoneNumbers`)
+- `README.md` (Fraud intelligence section), this file
+
+### Migrations
+`20261214090000_fraud_intelligence`: keeps existing data. Backfills report and dispute references, maps unknown categories to OTHER, fills review and withdrawal times from `updatedAt`, moves each dispute's single report into `report_dispute_items` before dropping `report_disputes.reportId`, then adds CHECK constraints (category list, region list, text lengths, report lifecycle, dispute resolution needs time and reason, lookup-history kind and label) and partial unique indexes (one pending report per number per reporter, one open dispute per number per requester). The notification type check is `NOT VALID` so old rows are not rechecked. Tested three ways: fresh databases in every integration run; a database at the Phase 7 schema with legacy reports and a dispute (all rows migrated, references uppercase after a fix); and `prisma migrate diff` after `migrate deploy` (empty). Scratch databases dropped.
+
+### Commands executed and exit codes (repository root, 2026-12-13)
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile --offline` | 0 | No dependency changes |
+| `pnpm format:check` | 0, then 1, then 0 | One test file needed Prettier after the last lint fix |
+| `pnpm lint` | 1, then 1, then 0 | 7 errors (unused parameter, non-null assertions), then 3 from the first fixes; fixed |
+| `pnpm typecheck` | 0, then 1, then 0 | One possibly-undefined value in the new test after the lint fix; fixed |
+| `pnpm test` | 0 | constants 3, validators 45 (+2), web 59, API 81 (+7) |
+| `pnpm build` | 0 | |
+| `DATABASE_URL=… pnpm test:integration` | 1, then 0 | First run: 120 of 121, one sharing test timed out at 30 s in a run that took 560 s (see Fixes). The sharing suite alone then passed in 25 s, and the full rerun passed 121 of 121 (+16 fraud, +2 schema) in 107 s. After the final test-only fix the fraud suite passed 16 of 16 again. Temporary databases left: 0 |
+| `pnpm test:e2e` | 0 | 35 passed (no web changes) |
+
+Integration tests ran on the disposable PostgreSQL 18 cluster in the scratch folder, moved to port 54871 because Windows refused the earlier port 55434 this session. Your own PostgreSQL service and `apps/api/.env` were not touched.
+
+### Fixes made during the phase
+- Sign-in returned 500: the notification safety filter blocked any key containing "lat", which matched `platformLabel`. It now matches whole coordinate keys only; a unit test covers both cases.
+- One integration run timed out on an existing sharing test while the whole run was abnormally slow (560 s against about 60-110 s otherwise). It did not reproduce: the suite passed alone and in the full rerun. I'm recording it as a load-related flake, not a fix.
+- Lint and typecheck findings in the new code (see table).
+
+### Skipped checks and reasons
+- GitHub CI: not executed (no remote).
+- Screens 14-17 and 21: Phase 10.
+- Notification preferences (approved on screen 18): not built; settings are Phase 10. Sign-in alerts are always on, as approved.
+
+### Decisions and deviations (for review)
+1. **Disputes are per number, not per report:** `POST /v1/disputes` instead of `POST /reports/:id/dispute` (§4 table). The person who uses a number can't see report IDs, and approved screen 21 shows one dispute covering several reports.
+2. **Re-review has its own endpoint:** `POST /v1/reports/:id/review-request` (once, within 30 days, decided by a different moderator).
+3. **Exact counts removed from the lookup too:** `reportSummary` is now `{ label, disputeUnderReview }` instead of `{ label, approvedReportCount }`, matching screen 14 ("exact count not shown"). This changes the Phase 3 response shape; the web app didn't use the field.
+4. **One counting report per reporter.**
+5. **Categories:** with 1-2 counting reports the categories are listed without proportions (as the approved design shows); proportions (most ≥ 50%, some ≥ 25%, few below) only with 3 or more.
+6. **Region totals** count distinct reporters, threshold 10 (`PROPOSED_AGGREGATE_SUPPRESSION_MIN`), last 12 months; available to any signed-in user.
+7. **Removed numbers** are replaced with `[number removed]`; the database allows up to 1,500 characters for text so the marker never makes a valid report fail.
+8. **Proposed limits:** 5 reports and 3 disputes per day; incident dates up to 12 months back.
+9. **My reports show the masked number only**, because raw numbers are never stored. The design showed the full number.
+10. **Notifications:** invitations go to the invitee only when they have an account; a decline names no one (keeps the Phase 6 rule that the owner learns the viewer's name only on acceptance); the person who ends a share isn't notified; reporters whose reports are set aside by a dispute aren't notified.
+11. **Disputes can't be verified:** anyone with a verified email can dispute a number; a moderator decides.
+12. **New audit actions:** `REPORT_SUBMITTED`, `REPORT_CORRECTED`, `REPORT_WITHDRAWN`, `REPORT_REREVIEW_REQUESTED`, `REPORT_APPROVED`, `REPORT_REJECTED`, `DISPUTE_OPENED`, `DISPUTE_UPHELD`, `DISPUTE_DISMISSED`.
+13. **Retention sweep** every `REPORTS_CLEANUP_INTERVAL_SECONDS` (default 3600) for report text and notifications; expiry is also enforced on read.
+
+### Blockers / decisions requiring approval
+- None for Phase 8.
+- Carried over: email delivery (blocks reporting, disputes and sharing for password accounts); git push (no remote); Phase 3 decisions 1-3 and 7; whether to hide `/design-system` in production.
+
+### User approval (actual message/date)
+Pending.
+
+### Next eligible phase
+Phase 9, Synthetic telecom lab, only after you approve Phase 8.
 
 ---
 

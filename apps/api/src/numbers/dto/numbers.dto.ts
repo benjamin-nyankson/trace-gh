@@ -78,12 +78,18 @@ class ReportSummary implements ReportSummaryDto {
     enum: REPORT_SIGNAL_LABELS,
     example: 'NO_REPORTS',
     description:
-      'Neutral label from moderated (approved) reports only: allegations, not proof. UNAVAILABLE when the number-key secret is not configured.',
+      'Neutral label from counting reports only (approved in the last 12 months, one per reporter, not set aside by an upheld dispute): allegations, not proof. UNAVAILABLE when the number-key secret is not configured.',
   })
   label!: ReportSignalLabel;
 
-  @ApiProperty({ type: Number, nullable: true, example: 0 })
-  approvedReportCount!: number | null;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    example: false,
+    description:
+      'Someone who says they use the number asked moderators to look again. Null when the signal is unavailable. Exact report counts are never returned.',
+  })
+  disputeUnderReview!: boolean | null;
 }
 
 class NumberLookupResult implements NumberLookupResultDto {
@@ -163,9 +169,13 @@ export class LookupHistoryQueryDto {
 
 class LookupHistoryItem implements LookupHistoryItemDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['LOOKUP', 'SCAM_CHECK'], example: 'LOOKUP' })
+  kind!: 'LOOKUP' | 'SCAM_CHECK';
   @ApiProperty({ example: EXAMPLE_MASKED }) maskedNumber!: string;
   @ApiProperty({ type: String, nullable: true, example: 'MTN Ghana' })
   originalProvider!: string | null;
+  @ApiProperty({ enum: REPORT_SIGNAL_LABELS, nullable: true, example: 'NO_REPORTS' })
+  reportLabel!: ReportSignalLabel | null;
   @ApiProperty({ format: 'date-time', example: '2026-12-12T09:00:00.000Z' }) createdAt!: string;
 }
 

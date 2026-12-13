@@ -101,7 +101,8 @@ model User {
   consentRecords      ConsentRecord[]
   fraudReports        FraudReport[]
   reportReviews       ReportReview[]
-  reportDisputes      ReportDispute[]
+  reportDisputes      ReportDispute[]      @relation("DisputeRequester")
+  moderatedDisputes   ReportDispute[]      @relation("DisputeModerator")
   lostDeviceReports   LostDeviceReport[]
   lookupHistory       LookupHistory[]
   auditLogs           AuditLog[]
@@ -184,9 +185,12 @@ model NumberPrefix {
 model LookupHistory {
   id               String   @id @default(uuid()) @db.Uuid
   userId           String   @db.Uuid
+  /// LOOKUP (Phone Lookup) or SCAM_CHECK (Scam checker).
+  kind             String   @default("LOOKUP")
   /// Masked only; raw numbers are never stored.
   maskedNumber     String
   originalProvider String?
+  reportLabel      String?
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -317,9 +321,9 @@ model LocationPoint {
 }
 
 model LostDeviceReport {
-  id        String           @id @default(uuid()) @db.Uuid
-  ownerId   String           @db.Uuid
-  deviceId  String           @db.Uuid
+  id             String           @id @default(uuid()) @db.Uuid
+  ownerId        String           @db.Uuid
+  deviceId       String           @db.Uuid
   status         LostDeviceStatus @default(OPEN)
   notes          String?
   resolvedAt     DateTime?        @db.Timestamptz(3)
@@ -338,23 +342,35 @@ model LostDeviceReport {
 // ---------------------------------------------------------------- Fraud intelligence
 
 model FraudReport {
-  id           String            @id @default(uuid()) @db.Uuid
+  id                  String            @id @default(uuid()) @db.Uuid
+  /// Short public reference shown to the reporter and moderators, e.g. RPT-7K2Q-49.
+  reference           String            @unique
   /// Null after the reporter deletes their account (pseudonymised).
-  reporterId   String?           @db.Uuid
+  reporterId          String?           @db.Uuid
   /// Server-side HMAC of the E.164 number (NUMBER_HMAC_KEY); raw numbers are not stored.
-  numberKey    String
-  maskedNumber String
-  category     String
-  description  String
-  status       FraudReportStatus @default(PENDING)
-  incidentAt   DateTime?         @db.Timestamptz(3)
-  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  numberKey           String
+  maskedNumber        String
+  category            String
+  /// Phone numbers are removed before storage. Null after withdrawal, or 30 days after rejection.
+  description         String?
+  /// Voluntarily given ISO 3166-2:GH region; never inferred from the number.
+  regionCode          String?
+  redactedNumberCount Int               @default(0)
+  status              FraudReportStatus @default(PENDING)
+  incidentAt          DateTime?         @db.Timestamptz(3)
+  correctedAt         DateTime?         @db.Timestamptz(3)
+  reviewedAt          DateTime?         @db.Timestamptz(3)
+  reReviewRequestedAt DateTime?         @db.Timestamptz(3)
+  withdrawnAt         DateTime?         @db.Timestamptz(3)
+  /// Set when an upheld dispute stops this report counting; the report itself is kept.
+  setAsideAt          DateTime?         @db.Timestamptz(3)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @db.Timestamptz(3)
 
-  reporter User?           @relation(fields: [reporterId], references: [id], onDelete: SetNull)
-  evidence FraudEvidence[]
-  reviews  ReportReview[]
-  disputes ReportDispute[]
+  reporter     User?               @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  evidence     FraudEvidence[]
+  reviews      ReportReview[]
+  disputeItems ReportDisputeItem[]
 
   @@index([reporterId])
   @@index([numberKey, status])
@@ -395,23 +411,42 @@ model ReportReview {
   @@map("report_reviews")
 }
 
+/// Raised by someone who says a reported number is theirs; covers the reports counting at the time.
 model ReportDispute {
-  id          String        @id @default(uuid()) @db.Uuid
-  reportId    String        @db.Uuid
-  requesterId String?       @db.Uuid
-  reason      String
-  status      DisputeStatus @default(OPEN)
-  resolvedAt  DateTime?     @db.Timestamptz(3)
-  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  id             String        @id @default(uuid()) @db.Uuid
+  reference      String        @unique
+  requesterId    String?       @db.Uuid
+  numberKey      String
+  maskedNumber   String
+  /// The requester's statement (phone numbers removed).
+  reason         String
+  status         DisputeStatus @default(OPEN)
+  moderatorId    String?       @db.Uuid
+  decisionReason String?
+  resolvedAt     DateTime?     @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
 
-  report    FraudReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  requester User?       @relation(fields: [requesterId], references: [id], onDelete: SetNull)
+  requester User?               @relation("DisputeRequester", fields: [requesterId], references: [id], onDelete: SetNull)
+  moderator User?               @relation("DisputeModerator", fields: [moderatorId], references: [id], onDelete: SetNull)
+  items     ReportDisputeItem[]
 
-  @@index([reportId])
   @@index([requesterId])
+  @@index([numberKey, status])
   @@index([status, createdAt])
   @@map("report_disputes")
+}
+
+model ReportDisputeItem {
+  disputeId String @db.Uuid
+  reportId  String @db.Uuid
+
+  dispute ReportDispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  report  FraudReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@id([disputeId, reportId])
+  @@index([reportId])
+  @@map("report_dispute_items")
 }
 
 // ---------------------------------------------------------------- Audit & notifications
@@ -448,6 +483,7 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([createdAt])
   @@map("notifications")
 }
 

@@ -5,7 +5,12 @@ import {
   type CurrentCarrierProvider,
   DisabledCurrentCarrierProvider,
 } from './current-carrier.provider.js';
-import { numberKey, reportSignalFor } from './report-signal.service.js';
+import {
+  countingCutoff,
+  distinctByReporter,
+  numberKey,
+  reportLabelFor,
+} from './report-signal.service.js';
 
 const DATASET_PATH = 'prisma/allocations/nca-numbering-plan-2021-11.json';
 
@@ -25,15 +30,37 @@ describe('candidatePrefixes', () => {
   });
 });
 
-describe('reportSignalFor', () => {
-  it('maps approved counts to neutral labels only', () => {
-    expect(reportSignalFor(0)).toEqual({ label: 'NO_REPORTS', approvedReportCount: 0 });
-    expect(reportSignalFor(1)).toEqual({ label: 'LIMITED_REPORTS', approvedReportCount: 1 });
-    expect(reportSignalFor(2)).toEqual({ label: 'LIMITED_REPORTS', approvedReportCount: 2 });
-    expect(reportSignalFor(3)).toEqual({
-      label: 'MULTIPLE_MODERATED_REPORTS',
-      approvedReportCount: 3,
-    });
+describe('reportLabelFor', () => {
+  it('maps distinct counting reporters to neutral labels only', () => {
+    expect(reportLabelFor(0)).toBe('NO_REPORTS');
+    expect(reportLabelFor(1)).toBe('LIMITED_REPORTS');
+    expect(reportLabelFor(2)).toBe('LIMITED_REPORTS');
+    expect(reportLabelFor(3)).toBe('MULTIPLE_MODERATED_REPORTS');
+  });
+});
+
+describe('distinctByReporter', () => {
+  it('keeps one report per reporter, the most recently approved', () => {
+    const at = (day: number): Date => new Date(Date.UTC(2026, 10, day));
+    const rows = [
+      { id: 'a', reporterId: 'u1', category: 'PHISHING', reviewedAt: at(1) },
+      { id: 'b', reporterId: 'u1', category: 'MOBILE_MONEY', reviewedAt: at(5) },
+      { id: 'c', reporterId: null, category: 'OTHER', reviewedAt: at(2) },
+      { id: 'd', reporterId: null, category: 'OTHER', reviewedAt: at(3) },
+    ];
+    expect(
+      distinctByReporter(rows)
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(['b', 'c', 'd']);
+  });
+});
+
+describe('countingCutoff', () => {
+  it('is 12 months before now', () => {
+    expect(countingCutoff(new Date('2026-12-13T00:00:00.000Z')).toISOString()).toBe(
+      '2025-12-13T00:00:00.000Z',
+    );
   });
 });
 

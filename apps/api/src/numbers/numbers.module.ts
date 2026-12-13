@@ -22,5 +22,6 @@ import { ReportSignalService } from './report-signal.service.js';
     // Only the disabled implementation is ever bound; there is no switch to enable another.
     { provide: CURRENT_CARRIER_PROVIDER, useClass: DisabledCurrentCarrierProvider },
   ],
+  exports: [LookupHistoryService, LookupRateLimitGuard, ReportSignalService],
 })
 export class NumbersModule {}

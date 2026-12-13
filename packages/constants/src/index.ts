@@ -256,3 +256,101 @@ export const SHARING_SOCKET = {
 /** Reasons a point is rejected at ingestion (`LOCATION_REJECTED` details.reason). */
 export const LOCATION_REJECTION_REASONS = ['STALE', 'FUTURE', 'INACCURATE'] as const;
 export type LocationRejectionReason = (typeof LOCATION_REJECTION_REASONS)[number];
+
+// ---------------------------------------------------------------- Fraud intelligence (Phase 8)
+
+/** Report categories (approved screen 15). Labels are neutral descriptions, not accusations. */
+export const REPORT_CATEGORIES = [
+  { code: 'MOBILE_MONEY', label: 'Mobile money scam' },
+  { code: 'IMPERSONATION', label: 'Impersonation' },
+  { code: 'FAKE_PRIZE', label: 'Fake prize or lottery' },
+  { code: 'INVESTMENT', label: 'Investment scam' },
+  { code: 'PHISHING', label: 'Phishing SMS or link' },
+  { code: 'OTHER', label: 'Other' },
+] as const;
+export type ReportCategory = (typeof REPORT_CATEGORIES)[number]['code'];
+export const REPORT_CATEGORY_CODES = REPORT_CATEGORIES.map((c) => c.code) as [
+  ReportCategory,
+  ...ReportCategory[],
+];
+
+export const FRAUD_REPORT_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'] as const;
+export type FraudReportStatus = (typeof FRAUD_REPORT_STATUSES)[number];
+
+export const DISPUTE_STATUSES = ['OPEN', 'UPHELD', 'DISMISSED'] as const;
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+
+/**
+ * Limits accepted on screens 14-16 and 21. Reports count for 12 months after approval;
+ * not-approved text is deleted 30 days after review; one re-review request per report.
+ */
+export const REPORT_LIMITS = {
+  descriptionMinLength: 20,
+  descriptionMaxLength: 1000,
+  decisionReasonMinLength: 10,
+  decisionReasonMaxLength: 500,
+  disputeStatementMinLength: 20,
+  disputeStatementMaxLength: 1000,
+  countingMonths: 12,
+  rejectedTextDays: 30,
+  /** PROPOSED: new reports per account per rolling 24 hours. */
+  reportsPerDay: 5,
+  /** PROPOSED: new disputes per account per rolling 24 hours. */
+  disputesPerDay: 3,
+  /** PROPOSED: oldest allowed incident date, in days before submission. */
+  incidentMaxAgeDays: 365,
+} as const;
+
+/** Replaces phone-number-like runs in report and dispute text before anyone reviews it. */
+export const REDACTED_NUMBER_MARKER = '[number removed]';
+
+/** Scam-check category shares (approved screen 14): proportions only with 3+ reports. */
+export const CATEGORY_SHARES = ['MOST', 'SOME', 'FEW'] as const;
+export type CategoryShare = (typeof CATEGORY_SHARES)[number];
+
+/** Ghana's 16 regions (ISO 3166-2:GH), matching the boundary dataset used by the map. */
+export const GHANA_REGIONS = [
+  { code: 'GH-AA', name: 'Greater Accra' },
+  { code: 'GH-AF', name: 'Ahafo' },
+  { code: 'GH-AH', name: 'Ashanti' },
+  { code: 'GH-BE', name: 'Bono East' },
+  { code: 'GH-BO', name: 'Bono' },
+  { code: 'GH-CP', name: 'Central' },
+  { code: 'GH-EP', name: 'Eastern' },
+  { code: 'GH-NE', name: 'North East' },
+  { code: 'GH-NP', name: 'Northern' },
+  { code: 'GH-OT', name: 'Oti' },
+  { code: 'GH-SV', name: 'Savannah' },
+  { code: 'GH-TV', name: 'Volta' },
+  { code: 'GH-UE', name: 'Upper East' },
+  { code: 'GH-UW', name: 'Upper West' },
+  { code: 'GH-WN', name: 'Western North' },
+  { code: 'GH-WP', name: 'Western' },
+] as const;
+export type GhanaRegionCode = (typeof GHANA_REGIONS)[number]['code'];
+export const GHANA_REGION_CODES = GHANA_REGIONS.map((r) => r.code) as [
+  GhanaRegionCode,
+  ...GhanaRegionCode[],
+];
+
+/** Fixed notices returned with every scam check so no client can omit them. */
+export const SCAM_CHECK_DISCLAIMERS = [
+  'Reports are allegations from users, checked by a moderator for policy and obvious errors. They are not proof that the person using this number did anything wrong.',
+  'Numbers get recycled and ported. Reports may be about a previous user of this number.',
+  'TraceGH never shows who reported a number, what they wrote, or who uses the number now.',
+  "No reports doesn't mean safe. Most scams are never reported.",
+] as const;
+
+/** In-app notification types (approved screen 17). Payloads never carry coordinates or numbers. */
+export const NOTIFICATION_TYPES = [
+  'REPORT_REVIEWED',
+  'DISPUTE_REVIEWED',
+  'SHARE_INVITATION',
+  'SHARE_ENDED',
+  'SHARE_DECLINED',
+  'NEW_SIGN_IN',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/** Notifications are kept for 30 days (approved screen 17). */
+export const NOTIFICATION_RETENTION_DAYS = 30;

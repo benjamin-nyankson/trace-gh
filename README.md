@@ -240,6 +240,44 @@ sharing. TraceGH can't locate, lock or erase a device, and recovery never takes 
 
 Other accounts, including admins, get 404 for devices and incidents that aren't theirs.
 
+## Fraud intelligence (Phase 8)
+
+Reports are allegations from users, not proof. They count only after a moderator approves
+them, and nobody else ever sees who sent a report or what it says.
+
+- **Scam check:** `POST /v1/reports/check` returns a neutral label (no reports / limited /
+  multiple moderated reports), the month of the latest approval, whether a dispute is under
+  review, and categories as most/some/few (only with 3+ reports). Exact counts are never
+  returned. It shares the per-account lookup limits.
+- **What counts:** approved in the last 12 months, one report per reporter, not set aside by an
+  upheld dispute. Pending, not-approved and withdrawn reports never count. The number lookup's
+  `reportSummary` uses the same rule.
+- **Reporting:** `POST /v1/reports` needs a verified email and a confirmation. Phone numbers in
+  the text are replaced with `[number removed]` before storage. One pending report per number,
+  5 reports a day. Raw numbers are never stored (HMAC key plus a masked form only).
+- **Your reports:** `GET /v1/reports/mine`, `GET /v1/reports/:id`, `PATCH /v1/reports/:id`
+  (correct while pending), `POST /v1/reports/:id/withdraw` (any stage; the text is deleted) and
+  `POST /v1/reports/:id/review-request` (once, for a not-approved report, within 30 days).
+  Not-approved text is deleted 30 days after review.
+- **Disputes:** `POST /v1/disputes` from someone who says a reported number is theirs covers the
+  reports counting at that moment. Upholding stops counting only those reports; they are kept.
+  `GET /v1/disputes/mine` shows the moderator's reason once decided.
+- **Moderation** (`MODERATOR` or `ADMIN`): `/v1/moderation/summary`, `/reports`,
+  `/reports/:id`, `/reports/:id/review`, `/disputes`, `/disputes/:id`, `/disputes/:id/review`.
+  Reporters and people who dispute stay hidden, numbers stay masked, a reason of 10-500
+  characters is required for every decision, decisions are audited, and moderators can't decide
+  their own reports or disputes (a re-review goes to a different moderator).
+- **Region totals:** `GET /v1/reports/regions` uses only the region a reporter chose to give,
+  counts distinct reporters, and hides any region under 10. Regions are never inferred from a
+  number.
+- **Notifications:** `GET /v1/notifications`, `POST /v1/notifications/:id/read` and
+  `POST /v1/notifications/read-all`. Sent for reviewed reports and disputes, share invitations,
+  declines and ended shares, and new sign-ins (coarse browser and system label only). They never
+  contain a location, phone number or email, and are kept for 30 days.
+  `REPORTS_CLEANUP_INTERVAL_SECONDS` (default 3600) runs the retention sweep.
+
+Evidence uploads stay disabled: there is no safe private storage.
+
 ## Security notes
 
 - Only `*.example` env files are committed. Server secrets are never exposed as `NEXT_PUBLIC_*`.

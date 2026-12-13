@@ -16,5 +16,5 @@ export const CurrentAuth = createParamDecorator(
 /** Injects safe request metadata for auditing. */
 export const ReqMeta = createParamDecorator((_: unknown, ctx: ExecutionContext): RequestMeta => {
   const request = ctx.switchToHttp().getRequest<Request>();
-  return { requestId: request.requestId ?? 'unknown' };
+  return { requestId: request.requestId ?? 'unknown', userAgent: request.get('user-agent') };
 });

@@ -13,8 +13,10 @@ import { ConfigModule } from './config/config.module.js';
 import type { AppConfig } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { LostDevicesModule } from './lost-devices/lost-devices.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { NumbersModule } from './numbers/numbers.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { SharingModule } from './sharing/sharing.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -42,12 +44,14 @@ export class AppModule {
         }),
         PrismaModule,
         AuditModule,
+        NotificationsModule,
         AuthModule,
         UsersModule,
         AdminModule,
         NumbersModule,
         SharingModule,
         LostDevicesModule,
+        ReportsModule,
         HealthModule,
       ],
       // Guard order: rate limit -> CSRF -> authentication -> role authorization.

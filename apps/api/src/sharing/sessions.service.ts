@@ -19,6 +19,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AppHttpException } from '../common/app-http.exception.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SharingEvents } from './sharing-events.js';
 import { SharingLifecycleService } from './sharing-lifecycle.service.js';
@@ -110,6 +111,7 @@ export class SessionsService {
     private readonly audit: AuditService,
     private readonly lifecycle: SharingLifecycleService,
     private readonly events: SharingEvents,
+    private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -215,7 +217,7 @@ export class SessionsService {
   ): Promise<SharingSessionDto> {
     const owner = await this.prisma.user.findUniqueOrThrow({
       where: { id: auth.userId },
-      select: { email: true, verifiedAt: true },
+      select: { email: true, verifiedAt: true, displayName: true },
     });
     if (!owner.verifiedAt) {
       throw new AppHttpException(
@@ -308,6 +310,17 @@ export class SessionsService {
       outcome: 'SUCCESS',
       requestId: meta.requestId,
     });
+    if (invitee) {
+      // Only the invitee is told; the owner's response is the same either way.
+      await this.notifications.notify(invitee.id, {
+        type: 'SHARE_INVITATION',
+        sessionId: created.id,
+        ownerName: owner.displayName,
+        durationMinutes: input.durationMinutes,
+        historyEnabled: input.historyEnabled,
+        inviteExpiresAt: inviteExpiresAt.toISOString(),
+      });
+    }
     return this.toDto(created, 'OWNER');
   }
 

@@ -91,6 +91,8 @@ export const envSchema = z
       .min(0)
       .max(3600)
       .default(PROPOSED_SHARING_DEFAULTS.cleanupIntervalSeconds),
+    /** Report-text and notification retention sweep interval; 0 disables the timer. */
+    REPORTS_CLEANUP_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(86_400).default(3600),
     /** Minimum seconds between accepted points per session. */
     SHARING_MIN_POINT_INTERVAL_SECONDS: z.coerce
       .number()

@@ -7,7 +7,9 @@ import {
 import type { UserProfileDto } from '@tracegh/types';
 import { normalizeEmail } from '@tracegh/validators';
 import { AuditService } from '../audit/audit.service.js';
+import { coarseUserAgentLabel } from '../common/user-agent.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { RequestMeta } from './auth-context.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
@@ -39,6 +41,7 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly sessions: RefreshSessionService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async register(dto: RegisterDto, meta: RequestMeta): Promise<SignedIn> {
@@ -110,6 +113,11 @@ export class AuthService {
       actorId: user.id,
       outcome: 'SUCCESS',
       requestId: meta.requestId,
+    });
+    await this.notifications.notify(user.id, {
+      type: 'NEW_SIGN_IN',
+      platformLabel: coarseUserAgentLabel(meta.userAgent),
+      method: 'PASSWORD',
     });
     return {
       profile: await this.requireProfile(user.id),

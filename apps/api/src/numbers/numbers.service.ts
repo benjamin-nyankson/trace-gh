@@ -50,7 +50,12 @@ export class NumbersService {
     ]);
 
     if (saveToHistory) {
-      await this.history.record(userId, maskedNumber, allocation?.providerName ?? null);
+      await this.history.record(userId, {
+        kind: 'LOOKUP',
+        maskedNumber,
+        originalProvider: allocation?.providerName ?? null,
+        reportLabel: reportSummary.label,
+      });
     }
 
     return {

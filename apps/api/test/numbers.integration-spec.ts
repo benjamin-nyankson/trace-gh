@@ -105,7 +105,7 @@ describe('number intelligence (integration)', () => {
         },
         currentProvider: null,
         currentProviderStatus: 'UNAVAILABLE',
-        reportSummary: { label: 'NO_REPORTS', approvedReportCount: 0 },
+        reportSummary: { label: 'NO_REPORTS', disputeUnderReview: false },
         datasetVersion: 'NCA-NNP-2021-11',
         savedToHistory: false,
       });
@@ -204,29 +204,36 @@ describe('number intelligence (integration)', () => {
     it('counts only APPROVED reports in the neutral community signal', async () => {
       const number = '+233240000077';
       const key = numberKey(HMAC_KEY, number);
-      const report = (status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN') => ({
-        numberKey: key,
-        maskedNumber: '+233 24 *** **77',
-        category: 'SYNTHETIC',
-        description: 'Synthetic test report',
-        status,
-      });
+      let n = 0;
+      const report = (status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN') => {
+        n += 1;
+        return {
+          reference: `RPT-NUMS-${String(n).padStart(2, '0')}`,
+          numberKey: key,
+          maskedNumber: '+233 24 *** **77',
+          category: 'OTHER',
+          description: status === 'WITHDRAWN' ? null : 'Synthetic test report',
+          status,
+          reviewedAt: status === 'APPROVED' || status === 'REJECTED' ? new Date() : null,
+          withdrawnAt: status === 'WITHDRAWN' ? new Date() : null,
+        };
+      };
       await prisma.fraudReport.createMany({
         data: [report('APPROVED'), report('PENDING'), report('REJECTED'), report('WITHDRAWN')],
       });
       const limited = await client.post('/v1/numbers/lookup', { number });
       expect(limited.body.data.reportSummary).toEqual({
         label: 'LIMITED_REPORTS',
-        approvedReportCount: 1,
+        disputeUnderReview: false,
       });
 
       await prisma.fraudReport.createMany({ data: [report('APPROVED'), report('APPROVED')] });
       const multiple = await client.post('/v1/numbers/lookup', { number });
       expect(multiple.body.data.reportSummary).toEqual({
         label: 'MULTIPLE_MODERATED_REPORTS',
-        approvedReportCount: 3,
+        disputeUnderReview: false,
       });
-      expect(JSON.stringify(multiple.body)).not.toMatch(/Synthetic test report|reporter/);
+      expect(JSON.stringify(multiple.body)).not.toMatch(/Synthetic test report|reporter|Count/);
     });
   });
 
@@ -264,8 +271,10 @@ describe('number intelligence (integration)', () => {
       const rows = await prisma.lookupHistory.findMany({ where: { userId } });
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
+        kind: 'LOOKUP',
         maskedNumber: '+233 24 *** **11',
         originalProvider: 'MTN Ghana',
+        reportLabel: 'NO_REPORTS',
       });
       expect(JSON.stringify(rows)).not.toMatch(/240000011|0240000011/);
 

@@ -11,4 +11,6 @@ export interface AuthContext {
 /** Minimal request metadata passed to services for auditing. */
 export interface RequestMeta {
   requestId: string;
+  /** Raw User-Agent, used only to derive a coarse label (never stored or logged). */
+  userAgent?: string | undefined;
 }

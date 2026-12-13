@@ -7,6 +7,7 @@ import type {
   SessionEndReason,
   TrackingSessionStatus,
 } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SharingEvents } from './sharing-events.js';
 
@@ -19,6 +20,14 @@ const TIME_REASONS: SessionEndReason[] = ['EXPIRED', 'INVITATION_EXPIRED'];
 export interface EndContext {
   actorId: string | null;
   requestId: string;
+}
+
+interface EndingSession {
+  id: string;
+  ownerId: string;
+  owner: { displayName: string };
+  device: { label: string };
+  viewers: { viewerId: string; acceptedAt: Date | null; viewer: { displayName: string } }[];
 }
 
 interface OpenSessionRow {
@@ -42,6 +51,7 @@ export class SharingLifecycleService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly events: SharingEvents,
+    private readonly notifications: NotificationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -81,7 +91,19 @@ export class SharingLifecycleService {
     const ended = await this.prisma.$transaction(async (tx) => {
       const session = await tx.trackingSession.findUnique({
         where: { id: sessionId },
-        select: { id: true, status: true, grantedAt: true, historyEnabled: true },
+        select: {
+          id: true,
+          status: true,
+          grantedAt: true,
+          historyEnabled: true,
+          ownerId: true,
+          owner: { select: { displayName: true } },
+          device: { select: { label: true } },
+          viewers: {
+            where: { revokedAt: null },
+            select: { viewerId: true, acceptedAt: true, viewer: { select: { displayName: true } } },
+          },
+        },
       });
       if (!session || !OPEN_STATUSES.includes(session.status)) {
         return false;
@@ -129,12 +151,66 @@ export class SharingLifecycleService {
         },
         tx,
       );
+      await this.notifyEnded(session, reason, ctx.actorId, tx);
       return true;
     });
     if (ended) {
       await this.events.ended({ sessionId, reason });
     }
     return ended;
+  }
+
+  /**
+   * Tells the other people in a session that it ended; never the person who ended it. The
+   * owner learns the viewer's name only if the viewer had accepted; a decline names no one.
+   */
+  private async notifyEnded(
+    session: EndingSession,
+    reason: SessionEndReason,
+    actorId: string | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const viewer = session.viewers.find((v) => v.acceptedAt !== null);
+    if (reason === 'DECLINED') {
+      if (actorId !== session.ownerId) {
+        await this.notifications.notify(
+          session.ownerId,
+          { type: 'SHARE_DECLINED', sessionId: session.id },
+          tx,
+        );
+      }
+      return;
+    }
+    const ownerReasons: SessionEndReason[] = ['VIEWER_LEFT', 'EXPIRED', 'INVITATION_EXPIRED'];
+    if (ownerReasons.includes(reason) && actorId !== session.ownerId) {
+      await this.notifications.notify(
+        session.ownerId,
+        {
+          type: 'SHARE_ENDED',
+          sessionId: session.id,
+          reason,
+          otherName: viewer?.viewer.displayName ?? null,
+          deviceLabel: session.device.label,
+          role: 'OWNER',
+        },
+        tx,
+      );
+    }
+    const viewerReasons: SessionEndReason[] = ['OWNER_STOPPED', 'EXPIRED', 'DEVICE_REVOKED'];
+    if (viewer && viewerReasons.includes(reason) && actorId !== viewer.viewerId) {
+      await this.notifications.notify(
+        viewer.viewerId,
+        {
+          type: 'SHARE_ENDED',
+          sessionId: session.id,
+          reason,
+          otherName: session.owner.displayName,
+          deviceLabel: null,
+          role: 'VIEWER',
+        },
+        tx,
+      );
+    }
   }
 
   /** Ends every open session matching `where` (e.g. all sessions of a revoked device). */

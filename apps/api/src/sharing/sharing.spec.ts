@@ -58,6 +58,7 @@ describe('SharingLifecycleService.dueReason', () => {
     undefined as never,
     undefined as never,
     undefined as never,
+    undefined as never,
     testConfig(),
   );
   const now = new Date('2026-12-13T12:00:00.000Z');

@@ -3,7 +3,13 @@
  * Never import server code into this package.
  */
 import type {
+  CategoryShare,
+  DisputeStatus,
   ErrorCode,
+  FraudReportStatus,
+  GhanaRegionCode,
+  NotificationType,
+  ReportCategory,
   ReportSignalLabel,
   Role,
   SessionEndReason,
@@ -108,10 +114,14 @@ export interface OriginalAllocationDto {
   datasetVersion: string;
 }
 
+/**
+ * Neutral community signal from counting reports: approved by a moderator in the last 12
+ * months and not set aside by an upheld dispute. Exact counts are never returned.
+ */
 export interface ReportSummaryDto {
   label: ReportSignalLabel;
-  /** Approved (moderated) reports only; null when the signal is unavailable. */
-  approvedReportCount: number | null;
+  /** Someone who says they use the number asked moderators to look again; null if unavailable. */
+  disputeUnderReview: boolean | null;
 }
 
 /** `POST /v1/numbers/lookup` result. */
@@ -151,8 +161,12 @@ export interface NetworkProviderDto {
 /** `GET /v1/lookups`: the caller's own opt-in history (masked numbers only). */
 export interface LookupHistoryItemDto {
   id: string;
+  /** LOOKUP from Phone Lookup, SCAM_CHECK from Scam checker. */
+  kind: 'LOOKUP' | 'SCAM_CHECK';
   maskedNumber: string;
   originalProvider: string | null;
+  /** Signal label at the time of the check. */
+  reportLabel: ReportSignalLabel | null;
   createdAt: string;
 }
 
@@ -316,3 +330,168 @@ export interface SessionStatusEvent {
 export type SessionSubscribeAck =
   | { ok: true; status: SharingSessionStatus; latest: LocationPointDto | null; stale: boolean }
   | { ok: false; code: ErrorCode };
+
+// ---------------------------------------------------------------- Fraud intelligence
+
+export interface ScamCheckCategoryDto {
+  category: ReportCategory;
+  /** Proportion bucket; null when there are fewer than 3 counting reports. */
+  share: CategoryShare | null;
+}
+
+/** `POST /v1/reports/check`: what moderated reports say about one number. No text, no reporters. */
+export interface ScamCheckResultDto {
+  maskedNumber: string;
+  nationalFormat: string;
+  label: ReportSignalLabel;
+  /** Month of the most recent counting approval (YYYY-MM, Africa/Accra), or null. */
+  mostRecentApprovedMonth: string | null;
+  disputeUnderReview: boolean;
+  categories: ScamCheckCategoryDto[];
+  savedToHistory: boolean;
+  disclaimers: string[];
+}
+
+export interface ReportTimelineEntryDto {
+  type: 'SUBMITTED' | 'CORRECTED' | 'REVIEWED' | 'REREVIEW_REQUESTED' | 'WITHDRAWN' | 'SET_ASIDE';
+  at: string;
+  /** APPROVE or REJECT for REVIEWED entries. */
+  decision: 'APPROVE' | 'REJECT' | null;
+  /** Moderator's reason, shown to the reporter only for REJECT. */
+  reason: string | null;
+}
+
+/** A report as its own reporter sees it. Raw numbers are never stored, so only the mask exists. */
+export interface FraudReportDto {
+  id: string;
+  reference: string;
+  maskedNumber: string;
+  category: ReportCategory;
+  /** Null after withdrawal, or 30 days after a not-approved review. */
+  description: string | null;
+  incidentAt: string | null;
+  regionCode: GhanaRegionCode | null;
+  status: FraudReportStatus;
+  /** Approved, within 12 months and not set aside by an upheld dispute. */
+  counting: boolean;
+  redactedNumberCount: number;
+  canCorrect: boolean;
+  canWithdraw: boolean;
+  canRequestReview: boolean;
+  createdAt: string;
+  timeline: ReportTimelineEntryDto[];
+}
+
+export interface DisputeDto {
+  id: string;
+  reference: string;
+  maskedNumber: string;
+  status: DisputeStatus;
+  statement: string;
+  reportCount: number;
+  /** Moderator's reason once decided. */
+  decisionReason: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface RegionAggregateDto {
+  regionCode: GhanaRegionCode;
+  name: string;
+  /** Null when fewer than the threshold of distinct reporters gave this region. */
+  reportCount: number | null;
+  suppressed: boolean;
+}
+
+/** `GET /v1/reports/regions`: counting reports by voluntarily given region, small totals hidden. */
+export interface RegionAggregatesDto {
+  threshold: number;
+  windowMonths: number;
+  regions: RegionAggregateDto[];
+}
+
+export interface ModerationSummaryDto {
+  pendingReports: number;
+  waitingOverThreeDays: number;
+  openDisputes: number;
+}
+
+export interface ModerationQueueItemDto {
+  id: string;
+  reference: string;
+  maskedNumber: string;
+  category: ReportCategory;
+  submittedAt: string;
+  reReview: boolean;
+}
+
+/** One pending report for a moderator. The reporter is never identified. */
+export interface ModerationReportDto extends ModerationQueueItemDto {
+  description: string;
+  incidentAt: string | null;
+  regionCode: GhanaRegionCode | null;
+  redactedNumberCount: number;
+  /** Earlier decision and reason when the reporter asked for another review. */
+  previousReview: { decision: 'APPROVE' | 'REJECT'; reason: string; at: string } | null;
+  numberContext: {
+    label: ReportSignalLabel;
+    pendingReports: number;
+    openDisputes: number;
+  };
+}
+
+export interface ModerationDisputeItemDto {
+  id: string;
+  reference: string;
+  maskedNumber: string;
+  openedAt: string;
+  reportCount: number;
+  categories: ReportCategory[];
+}
+
+/** One open dispute for a moderator. The person who disputed is never identified. */
+export interface ModerationDisputeDto extends ModerationDisputeItemDto {
+  statement: string;
+  reports: { reference: string; category: ReportCategory; approvedMonth: string | null }[];
+}
+
+export type NotificationPayloadDto =
+  | { type: 'REPORT_REVIEWED'; reportId: string; reference: string; decision: 'APPROVE' | 'REJECT' }
+  | {
+      type: 'DISPUTE_REVIEWED';
+      disputeId: string;
+      reference: string;
+      decision: 'UPHOLD' | 'DISMISS';
+    }
+  | {
+      type: 'SHARE_INVITATION';
+      sessionId: string;
+      ownerName: string;
+      durationMinutes: number;
+      historyEnabled: boolean;
+      inviteExpiresAt: string;
+    }
+  | {
+      type: 'SHARE_ENDED';
+      sessionId: string;
+      reason: SessionEndReason;
+      /** The other person's name, when you are allowed to know it. */
+      otherName: string | null;
+      /** Your device's name; only in the owner's notification. */
+      deviceLabel: string | null;
+      role: 'OWNER' | 'VIEWER';
+    }
+  | { type: 'SHARE_DECLINED'; sessionId: string }
+  | { type: 'NEW_SIGN_IN'; platformLabel: string | null; method: 'PASSWORD' | 'GOOGLE' };
+
+export interface NotificationDto {
+  id: string;
+  type: NotificationType;
+  payload: NotificationPayloadDto;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationPageMeta extends CursorPageMeta {
+  unreadCount: number;
+}

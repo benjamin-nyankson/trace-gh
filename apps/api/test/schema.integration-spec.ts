@@ -142,10 +142,11 @@ describe('schema constraints and deletion behaviour (integration)', () => {
     const { userId, deviceId, sessionId } = await fixture();
     const report = await prisma.fraudReport.create({
       data: {
+        reference: 'RPT-TEST-01',
         reporterId: userId,
         numberKey: 'synthetic-hmac-key',
         maskedNumber: '+233 ** *** 0000',
-        category: 'test',
+        category: 'OTHER',
         description: 'Synthetic report',
       },
     });
@@ -203,6 +204,86 @@ describe('schema constraints and deletion behaviour (integration)', () => {
       prisma.registeredDevice.update({
         where: { id: deviceId },
         data: { platformLabel: 'x'.repeat(41) },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('enforces report lifecycle, category, region and one pending report per number', async () => {
+    const { userId } = await fixture();
+    let n = 0;
+    const base = () => {
+      n += 1;
+      return {
+        reference: `RPT-SCHM-${String(n).padStart(2, '0')}`,
+        reporterId: userId,
+        numberKey: 'synthetic-schema-key',
+        maskedNumber: '+233 24 *** **00',
+        category: 'OTHER',
+        description: 'Synthetic schema report',
+      };
+    };
+    await prisma.fraudReport.create({ data: base() });
+    // A second pending report on the same number by the same reporter.
+    await expect(prisma.fraudReport.create({ data: base() })).rejects.toMatchObject({
+      code: 'P2002',
+    });
+    await expect(
+      prisma.fraudReport.create({ data: { ...base(), numberKey: 'k2', category: 'SCAMMER' } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.fraudReport.create({ data: { ...base(), numberKey: 'k3', regionCode: 'GH-XX' } }),
+    ).rejects.toThrow();
+    // Approved needs a review time; withdrawn must have no text.
+    await expect(
+      prisma.fraudReport.create({ data: { ...base(), numberKey: 'k4', status: 'APPROVED' } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.fraudReport.create({
+        data: { ...base(), numberKey: 'k5', status: 'WITHDRAWN', withdrawnAt: new Date() },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.fraudReport.create({ data: { ...base(), numberKey: 'k6', description: null } }),
+    ).rejects.toThrow();
+    const withdrawn = await prisma.fraudReport.create({
+      data: {
+        ...base(),
+        numberKey: 'k7',
+        status: 'WITHDRAWN',
+        withdrawnAt: new Date(),
+        description: null,
+      },
+    });
+    expect(withdrawn.description).toBeNull();
+  });
+
+  it('requires a reason and time on decided disputes and one open dispute per number', async () => {
+    const { userId } = await fixture();
+    const dispute = (reference: string) => ({
+      reference,
+      requesterId: userId,
+      numberKey: 'synthetic-dispute-key',
+      maskedNumber: '+233 24 *** **00',
+      reason: 'Synthetic dispute statement',
+    });
+    const open = await prisma.reportDispute.create({ data: dispute('DSP-SCHM-01') });
+    await expect(
+      prisma.reportDispute.create({ data: dispute('DSP-SCHM-02') }),
+    ).rejects.toMatchObject({
+      code: 'P2002',
+    });
+    await expect(
+      prisma.reportDispute.update({ where: { id: open.id }, data: { status: 'UPHELD' } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.reportDispute.update({
+        where: { id: open.id },
+        data: { status: 'UPHELD', resolvedAt: new Date(), decisionReason: 'Synthetic reason' },
+      }),
+    ).resolves.toMatchObject({ status: 'UPHELD' });
+    await expect(
+      prisma.lookupHistory.create({
+        data: { userId, maskedNumber: '+233 24 *** **00', kind: 'BULK' },
       }),
     ).rejects.toThrow();
   });
