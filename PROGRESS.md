@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 12 COMPLETE (local Docker release verified 2026-12-19). Waiting for the owner's release approval. Real-user deployment blocked pending a privacy review.
+Status: RELEASED as a local Docker proof of concept. All 12 phases COMPLETE and approved; release approved by the owner via "approved, release" (2026-12-19). Real-user deployment blocked pending a privacy review.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Status: Phase 12 COMPLETE (local Docker release verified 2026-12-19). Waiting fo
 | 9 Synthetic lab | COMPLETE | format/lint/typecheck/test/build pass; 200 unit tests (validators 53, web 63, API 81, constants 3) + 132 integration tests (11 new lab) + 40 Playwright tests (5 new lab) pass; clean-DB migration, legacy-row migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 10" (2026-12-13) |
 | 10 Dashboard | COMPLETE | format/lint/typecheck/test/build pass; 210 unit tests (validators 53, web 72, API 82, constants 3) + 143 integration tests (9 new dashboard, 2 new trails) + 100 Playwright tests (60 new: 14 signed-in screens at 1440/390 in both themes with axe, plus 4 journeys) pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 11" (2026-12-13) |
 | 11 Security/privacy | COMPLETE | format/lint/typecheck/test/build pass; 215 unit tests (validators 53, web 75, API 84, constants 3) + 155 integration tests (8 negative authorization, 4 retention new) + 113 Playwright tests (11 CSP/storage, 2 map performance new) pass; `pnpm audit` clean; frozen-lockfile install pass | Approved via "phase 12" (2026-12-19) |
-| 12 Release | COMPLETE | format/lint/typecheck/test/build pass; 215 unit + 155 integration + 113 Playwright tests pass; Swagger 73 routes verified; backup/restore exercise pass; smoke 14/14 on production builds and on the Docker release; GitHub CI not yet run (needs push) | Pending |
+| 12 Release | COMPLETE | format/lint/typecheck/test/build pass; 215 unit + 155 integration + 113 Playwright tests pass; Swagger 73 routes verified; backup/restore exercise pass; smoke 14/14 on production builds and on the Docker release; pushed to origin/master 2026-12-19 (GitHub CI result not checked here) | Approved via "approved, release" (2026-12-19) |
 
 ## Confirmed decisions
 TraceGH; Ghana; free POC; email/password + Google; dark and light, dark default; Claude Design all screens before integration; uploaded dashboard primary reference; phase-by-phase approval.
@@ -993,10 +993,10 @@ None. The latest migration is still `20261215090000_dashboard`.
 - Carried over: email delivery; whether to hide `/design-system`; plain `git push` signs in as the wrong GitHub account.
 
 ### User approval (actual message/date)
-Pending.
+"approved, release", 2026-12-19. The POC is released as a local Docker proof of concept.
 
 ### Next eligible phase
-None: Phase 12 is the last phase. After your approval, the POC is released.
+None: all phases are complete. Open items before any real users: privacy review, email delivery, hosting accounts, and whether to hide `/design-system`.
 
 ---
 
