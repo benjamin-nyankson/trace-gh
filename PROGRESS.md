@@ -995,6 +995,10 @@ None. The latest migration is still `20261215090000_dashboard`.
 ### User approval (actual message/date)
 "approved, release", 2026-12-19. The POC is released as a local Docker proof of concept.
 
+Post-release (2026-12-19): started with `pnpm release:up` on ports 3000/4000; smoke test 14/14. Google sign-in settings added to `infrastructure/docker/.env` (not committed); the owner confirmed a live Google sign-in on the Docker release works.
+
+Post-release change (2026-12-19, owner request "make the landing page more intuitive and nice, add animations or 3D"): screen 01 refreshed. New 3D hero (tilted Ghana region map drawn from the bundled geoBoundaries outline, floating example cards, pointer tilt), "How sharing works" steps, tilt cards, scroll reveals and an animated call to action. CSS and React only, no new dependencies. Copy, safeguards and claims unchanged; all example values stay labelled as examples. Motion is off for reduced-motion users and for touch tilt. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass; axe WCAG 2.1 AA on `/` in both themes at 1440 and 390: 0 violations, no horizontal overflow. Deviation from the approved screen 01 layout, for owner review.
+
 ### Next eligible phase
 None: all phases are complete. Open items before any real users: privacy review, email delivery, hosting accounts, and whether to hide `/design-system`.
 

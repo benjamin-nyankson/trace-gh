@@ -186,3 +186,368 @@
     background: #fff;
   }
 }
+
+/*
+ * Landing page (screen 01, refreshed 2026-12-19 at the owner's request). Decorative motion only;
+ * the global reduced-motion rule above stops it, and every animation ends on its resting state.
+ */
+@property --lp-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.lp-aurora {
+  position: absolute;
+  inset: -12rem -10% auto;
+  height: 52rem;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      38% 46% at 18% 32%,
+      color-mix(in oklab, var(--primary) 34%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      34% 42% at 82% 22%,
+      color-mix(in oklab, var(--accent) 28%, transparent),
+      transparent 70%
+    );
+  filter: blur(48px);
+  animation: lp-drift 18s ease-in-out infinite alternate;
+}
+.lp-dots {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--text) 13%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 28%, #000 25%, transparent 75%);
+}
+.lp-gradient-text {
+  background: linear-gradient(90deg, var(--primary-fg), var(--accent-fg), var(--primary-fg));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lp-shine 9s linear infinite;
+}
+
+/* Hero 3D scene */
+.lp-stage {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 1 / 1.02;
+  margin-inline: auto;
+  perspective: 1400px;
+}
+.lp-world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(14deg + var(--rx))) rotateY(calc(-18deg + var(--ry)));
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: lp-enter 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.lp-glow {
+  position: absolute;
+  inset: 18% 16%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--primary) 60%, transparent),
+    transparent
+  );
+  filter: blur(34px);
+  transform: translateZ(-90px);
+}
+.lp-plane {
+  position: absolute;
+  inset: 6% 12% 4% 14%;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid color-mix(in oklab, var(--border-strong) 60%, transparent);
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--surface) 94%, transparent),
+    color-mix(in oklab, var(--inset) 88%, transparent)
+  );
+  box-shadow:
+    0 50px 90px -40px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 color-mix(in oklab, var(--text) 8%, transparent);
+}
+.lp-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--border) 75%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at 50% 50%, #000 35%, transparent 85%);
+}
+.lp-map {
+  position: absolute;
+  inset: 7% 10%;
+  width: 80%;
+  height: 86%;
+  overflow: visible;
+}
+.lp-region {
+  fill: url(#lp-map-fill);
+  fill-opacity: 0;
+  stroke: var(--primary-fg);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: fill 0.3s;
+  animation: lp-draw 1.8s cubic-bezier(0.6, 0.1, 0.2, 1) forwards;
+}
+.lp-region:hover {
+  fill: color-mix(in oklab, var(--primary-fg) 30%, transparent);
+}
+.lp-dot {
+  fill: var(--primary-fg);
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+.lp-ping {
+  fill: none;
+  stroke: var(--primary-fg);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lp-ping 2.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+.lp-ping-2 {
+  animation-delay: 1.4s;
+}
+.lp-float {
+  --d: 0.9s;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--border-strong) 70%, transparent);
+  background: color-mix(in oklab, var(--surface) 90%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 20px 44px -18px rgb(0 0 0 / 0.55);
+  color: var(--text);
+  animation:
+    lp-pop 0.8s cubic-bezier(0.2, 0.8, 0.2, 1.15) backwards,
+    lp-bob 6s ease-in-out infinite;
+  animation-delay: var(--d), calc(var(--d) + 0.8s);
+}
+.lp-card-lookup {
+  display: block;
+  top: 9%;
+  left: -3%;
+  width: 15.5rem;
+  transform: translateZ(120px);
+}
+.lp-card-signal {
+  --d: 1.15s;
+  top: 44%;
+  right: -4%;
+  transform: translateZ(90px);
+}
+.lp-card-share {
+  --d: 1.4s;
+  bottom: 7%;
+  left: 0;
+  transform: translateZ(150px);
+}
+.lp-card-beacon {
+  --d: 1.65s;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0.3rem 0.55rem;
+  top: 68%;
+  left: 66%;
+  transform: translateZ(60px);
+}
+.lp-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+@media (max-width: 640px) {
+  .lp-stage {
+    max-width: 360px;
+  }
+  .lp-world {
+    transform: rotateX(calc(10deg + var(--rx))) rotateY(calc(-6deg + var(--ry)));
+  }
+  .lp-plane {
+    inset: 10% 8% 8% 8%;
+  }
+  .lp-card-lookup {
+    top: 2%;
+    left: 2%;
+    width: 14rem;
+    padding: 0.45rem 0.6rem;
+    transform: translateZ(60px);
+  }
+  .lp-card-signal {
+    top: 46%;
+    right: 2%;
+    transform: translateZ(50px);
+  }
+  .lp-card-share {
+    bottom: 2%;
+    left: 2%;
+    transform: translateZ(70px);
+  }
+  .lp-card-beacon {
+    display: none;
+  }
+}
+
+/* Cards that tilt toward the pointer */
+.lp-tilt {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  height: 100%;
+  perspective: 900px;
+}
+.lp-tilt-inner {
+  position: relative;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.35s;
+}
+.lp-tilt-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx) var(--my),
+    color-mix(in oklab, var(--primary-fg) 12%, transparent),
+    transparent 45%
+  );
+  transition: opacity 0.3s;
+}
+.lp-tilt:hover .lp-tilt-inner {
+  box-shadow: 0 26px 52px -26px rgb(0 0 0 / 0.55);
+}
+.lp-tilt:hover .lp-tilt-inner::after {
+  opacity: 1;
+}
+
+/* Call to action with a slowly turning gradient border */
+.lp-cta {
+  padding: 1px;
+  border-radius: 16px;
+  background: conic-gradient(
+    from var(--lp-angle),
+    var(--primary-fg),
+    var(--accent-fg),
+    transparent 35%,
+    transparent 65%,
+    var(--primary-fg)
+  );
+  animation: lp-spin 10s linear infinite;
+}
+.lp-cta-inner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 15px;
+  background: linear-gradient(135deg, var(--surface), var(--inset));
+}
+
+/* Scroll reveals: only where the browser supports scroll-driven animation */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .lp-reveal {
+      animation: lp-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+    .lp-line {
+      transform-origin: left;
+      animation: lp-grow linear both;
+      animation-timeline: view();
+      animation-range: entry 30% cover 55%;
+    }
+  }
+}
+
+@keyframes lp-drift {
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+@keyframes lp-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes lp-enter {
+  from {
+    opacity: 0;
+    transform: rotateX(42deg) rotateY(-36deg) translateY(40px) scale(0.9);
+  }
+}
+@keyframes lp-draw {
+  to {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+  }
+}
+@keyframes lp-ping {
+  from {
+    transform: scale(0.25);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@keyframes lp-pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+@keyframes lp-bob {
+  50% {
+    translate: 0 -8px;
+  }
+}
+@keyframes lp-spin {
+  to {
+    --lp-angle: 360deg;
+  }
+}
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes lp-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
