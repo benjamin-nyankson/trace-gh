@@ -23,6 +23,9 @@
     "test:e2e": "pnpm build:packages && pnpm --filter @tracegh/web run build && pnpm --filter @tracegh/web run test:e2e",
     "db:up": "docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env up -d --wait",
     "db:down": "docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env down",
+    "release:up": "docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env --profile app up -d --build --wait",
+    "release:down": "docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env --profile app down",
+    "release:logs": "docker compose -f infrastructure/docker/docker-compose.yml --env-file infrastructure/docker/.env --profile app logs -f api web",
     "db:migrate": "pnpm --filter @tracegh/api run db:migrate",
     "db:seed": "pnpm build:packages && pnpm --filter @tracegh/api run db:seed"
   },

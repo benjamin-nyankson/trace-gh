@@ -54,6 +54,7 @@ export class NumberLookupDto {
   number!: string;
 
   @ApiPropertyOptional({
+    example: false,
     description:
       'Opt in to keep a masked entry in your own lookup history (7 days). Off by default.',
     default: false,
@@ -168,7 +169,7 @@ export class LookupHistoryQueryDto {
 }
 
 class LookupHistoryItem implements LookupHistoryItemDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['LOOKUP', 'SCAM_CHECK'], example: 'LOOKUP' })
   kind!: 'LOOKUP' | 'SCAM_CHECK';
   @ApiProperty({ example: EXAMPLE_MASKED }) maskedNumber!: string;
@@ -180,7 +181,8 @@ class LookupHistoryItem implements LookupHistoryItemDto {
 }
 
 class CursorMeta implements CursorPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  nextCursor!: string | null;
   @ApiProperty({ example: PAGINATION.defaultLimit }) limit!: number;
 }
 

@@ -89,11 +89,11 @@ export class RedeemEnrollmentCodeDto extends EnrollDeviceDto {
 }
 
 export class Device implements DeviceDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Galaxy A14' }) label!: string;
   @ApiProperty({ enum: ['PENDING', 'ENROLLED', 'REVOKED'], example: 'ENROLLED' })
   status!: DeviceDto['status'];
-  @ApiProperty({ description: 'This browser holds the device credential.' })
+  @ApiProperty({ example: true, description: 'This browser holds the device credential.' })
   isThisDevice!: boolean;
   @ApiProperty({
     type: String,
@@ -189,7 +189,11 @@ export class DeviceListResponse implements ApiSuccess<DeviceDto[]> {
 // ---- sessions --------------------------------------------------------------------------
 
 export class CreateSessionDto {
-  @ApiProperty({ format: 'uuid', description: 'One of your enrolled devices.' })
+  @ApiProperty({
+    example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f',
+    format: 'uuid',
+    description: 'One of your enrolled devices.',
+  })
   @IsUUID()
   deviceId!: string;
 
@@ -210,6 +214,7 @@ export class CreateSessionDto {
   durationMinutes!: number;
 
   @ApiPropertyOptional({
+    example: false,
     description: 'Keep a trail you can review later. Off by default.',
     default: false,
   })
@@ -240,25 +245,26 @@ class Participant implements SharingParticipantDto {
 }
 
 class DeviceRef {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Galaxy A14' }) label!: string;
 }
 
 class SharingSession implements SharingSessionDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['OWNER', 'VIEWER'] }) role!: 'OWNER' | 'VIEWER';
   @ApiProperty({ enum: SHARING_SESSION_STATUSES, example: 'ACTIVE' })
   status!: SharingSessionStatus;
-  @ApiProperty() ownerConsented!: boolean;
-  @ApiProperty() viewerAccepted!: boolean;
-  @ApiProperty() historyEnabled!: boolean;
+  @ApiProperty({ example: true }) ownerConsented!: boolean;
+  @ApiProperty({ example: true }) viewerAccepted!: boolean;
+  @ApiProperty({ example: false }) historyEnabled!: boolean;
   @ApiProperty({ type: DeviceRef }) device!: DeviceRef;
   @ApiProperty({ type: Participant }) owner!: Participant;
   @ApiProperty({ type: Participant }) viewer!: Participant;
   @ApiProperty({ format: 'date-time', example: EXAMPLE_TIME }) createdAt!: string;
   @ApiProperty({ format: 'date-time', example: EXAMPLE_TIME }) inviteExpiresAt!: string;
   @ApiProperty({ format: 'date-time', example: EXAMPLE_TIME }) expiresAt!: string;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) endedAt!: string | null;
+  @ApiProperty({ example: null, type: String, format: 'date-time', nullable: true }) endedAt!:
+    string | null;
   @ApiProperty({ enum: SESSION_END_REASONS, nullable: true, example: null })
   endReason!: SessionEndReason | null;
 }
@@ -274,9 +280,27 @@ export class SessionListResponse implements ApiSuccess<SharingSessionDto[]> {
 class TrailSummary implements TrailSummaryDto {
   @ApiProperty({ type: SharingSession }) session!: SharingSession;
   @ApiProperty({ example: 38 }) pointCount!: number;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) firstPointAt!: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) lastPointAt!: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) keptUntil!: string | null;
+  @ApiProperty({
+    example: '2026-12-13T09:00:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  firstPointAt!: string | null;
+  @ApiProperty({
+    example: '2026-12-13T10:15:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  lastPointAt!: string | null;
+  @ApiProperty({
+    example: '2026-12-20T10:15:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  keptUntil!: string | null;
 }
 
 export class TrailSummaryListResponse implements ApiSuccess<TrailSummaryDto[]> {
@@ -341,10 +365,14 @@ export class PointIngestResponse implements ApiSuccess<PointIngestResultDto> {
 }
 
 class SessionLocation implements SessionLocationDto {
-  @ApiProperty({ format: 'uuid' }) sessionId!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' })
+  sessionId!: string;
   @ApiProperty({ enum: SHARING_SESSION_STATUSES }) status!: SharingSessionStatus;
   @ApiProperty({ type: LocationPoint, nullable: true }) point!: LocationPoint | null;
-  @ApiProperty({ description: 'Older than the stale threshold: never show as live.' })
+  @ApiProperty({
+    example: false,
+    description: 'Older than the stale threshold: never show as live.',
+  })
   stale!: boolean;
   @ApiProperty({ example: PROPOSED_SHARING_DEFAULTS.staleAfterSeconds })
   staleAfterSeconds!: number;
@@ -382,7 +410,8 @@ export class HistoryQueryDto {
 }
 
 class CursorMeta implements CursorPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  nextCursor!: string | null;
   @ApiProperty({ example: PAGINATION.maxLimit }) limit!: number;
 }
 

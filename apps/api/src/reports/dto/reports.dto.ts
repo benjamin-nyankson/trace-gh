@@ -53,6 +53,7 @@ export class ScamCheckDto {
   number!: string;
 
   @ApiPropertyOptional({
+    example: false,
     default: false,
     description: 'Save the masked number and label to your 7-day lookup history.',
   })
@@ -112,6 +113,7 @@ export class UpdateReportDto {
   category?: ReportCategory;
 
   @ApiPropertyOptional({
+    example: 'Caller said they were from my bank and asked for my mobile money PIN.',
     minLength: REPORT_LIMITS.descriptionMinLength,
     maxLength: REPORT_LIMITS.descriptionMaxLength,
   })
@@ -121,7 +123,12 @@ export class UpdateReportDto {
   @MaxLength(REPORT_LIMITS.descriptionMaxLength)
   description?: string;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
+  @ApiPropertyOptional({
+    example: '2026-12-10T08:30:00.000Z',
+    type: String,
+    format: 'date',
+    nullable: true,
+  })
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsISO8601({ strict: true })
@@ -214,10 +221,11 @@ class ReportTimelineEntry implements ReportTimelineEntryDto {
     enum: ['SUBMITTED', 'CORRECTED', 'REVIEWED', 'REREVIEW_REQUESTED', 'WITHDRAWN', 'SET_ASIDE'],
   })
   type!: ReportTimelineEntryDto['type'];
-  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) at!: string;
   @ApiProperty({ enum: ['APPROVE', 'REJECT'], nullable: true })
   decision!: 'APPROVE' | 'REJECT' | null;
   @ApiProperty({
+    example: 'Not enough detail to approve.',
     type: String,
     nullable: true,
     description: 'Moderator’s reason, shown only when the report was not approved.',
@@ -226,20 +234,31 @@ class ReportTimelineEntry implements ReportTimelineEntryDto {
 }
 
 class FraudReport implements FraudReportDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'RPT-7K2Q-49' }) reference!: string;
   @ApiProperty({ example: '+233 24 *** **00' }) maskedNumber!: string;
   @ApiProperty({ enum: REPORT_CATEGORY_CODES }) category!: ReportCategory;
-  @ApiProperty({ type: String, nullable: true }) description!: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) incidentAt!: string | null;
+  @ApiProperty({
+    example: 'Caller said they were from my bank and asked for my mobile money PIN.',
+    type: String,
+    nullable: true,
+  })
+  description!: string | null;
+  @ApiProperty({
+    example: '2026-12-10T08:30:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  incidentAt!: string | null;
   @ApiProperty({ enum: GHANA_REGION_CODES, nullable: true }) regionCode!: GhanaRegionCode | null;
   @ApiProperty({ enum: FRAUD_REPORT_STATUSES }) status!: FraudReportStatus;
   @ApiProperty({ example: false }) counting!: boolean;
   @ApiProperty({ example: 0 }) redactedNumberCount!: number;
-  @ApiProperty() canCorrect!: boolean;
-  @ApiProperty() canWithdraw!: boolean;
-  @ApiProperty() canRequestReview!: boolean;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ example: true }) canCorrect!: boolean;
+  @ApiProperty({ example: true }) canWithdraw!: boolean;
+  @ApiProperty({ example: false }) canRequestReview!: boolean;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) createdAt!: string;
   @ApiProperty({ type: [ReportTimelineEntry] }) timeline!: ReportTimelineEntry[];
 }
 
@@ -248,7 +267,8 @@ export class FraudReportResponse implements ApiSuccess<FraudReportDto> {
 }
 
 class CursorMeta implements CursorPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  nextCursor!: string | null;
   @ApiProperty({ example: 20 }) limit!: number;
 }
 
@@ -258,15 +278,20 @@ export class FraudReportListResponse implements ApiSuccess<FraudReportDto[], Cur
 }
 
 class Dispute implements DisputeDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'DSP-4H7P-03' }) reference!: string;
   @ApiProperty({ example: '+233 27 *** **98' }) maskedNumber!: string;
   @ApiProperty({ enum: DISPUTE_STATUSES }) status!: DisputeStatus;
-  @ApiProperty() statement!: string;
+  @ApiProperty({
+    example: 'This number was reassigned to me in March; the reports are about the previous owner.',
+  })
+  statement!: string;
   @ApiProperty({ example: 2 }) reportCount!: number;
-  @ApiProperty({ type: String, nullable: true }) decisionReason!: string | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) resolvedAt!: string | null;
+  @ApiProperty({ example: 'The reports predate the current owner.', type: String, nullable: true })
+  decisionReason!: string | null;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ example: null, type: String, format: 'date-time', nullable: true }) resolvedAt!:
+    string | null;
 }
 
 export class DisputeResponse implements ApiSuccess<DisputeDto> {

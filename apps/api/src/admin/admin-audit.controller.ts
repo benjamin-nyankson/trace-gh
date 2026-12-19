@@ -59,7 +59,7 @@ export class AuditQueryDto {
 }
 
 class AuditEvent implements AuditEventDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -70,21 +70,23 @@ class AuditEvent implements AuditEventDto {
   @ApiProperty({ enum: ROLES, nullable: true, example: 'USER' }) actorRole!: Role | null;
   @ApiProperty({ example: 'AUTH_LOGIN' }) action!: string;
   @ApiProperty({ example: 'User' }) resourceType!: string;
-  @ApiProperty({ type: String, nullable: true }) resourceId!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  resourceId!: string | null;
   @ApiProperty({ enum: OUTCOMES }) outcome!: AuditEventDto['outcome'];
   @ApiProperty({ example: 'req_8f2c41a9' }) requestId!: string;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) createdAt!: string;
 }
 
 class AuditFiltersMeta {
-  @ApiProperty({ type: String, nullable: true }) action!: string | null;
-  @ApiProperty({ type: String, nullable: true }) outcome!: string | null;
-  @ApiProperty({ type: String, nullable: true }) from!: string | null;
-  @ApiProperty({ type: String, nullable: true }) to!: string | null;
+  @ApiProperty({ example: 'AUTH_LOGIN', type: String, nullable: true }) action!: string | null;
+  @ApiProperty({ example: 'FAILURE', type: String, nullable: true }) outcome!: string | null;
+  @ApiProperty({ example: '2026-12-01', type: String, nullable: true }) from!: string | null;
+  @ApiProperty({ example: '2026-12-13', type: String, nullable: true }) to!: string | null;
 }
 
 class AuditMeta implements AuditPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  nextCursor!: string | null;
   @ApiProperty({ example: 20 }) limit!: number;
   @ApiProperty({ type: AuditFiltersMeta }) filters!: AuditFiltersMeta;
 }

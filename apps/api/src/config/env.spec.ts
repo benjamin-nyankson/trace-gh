@@ -65,9 +65,20 @@ describe('parseConfig', () => {
   });
 
   it('requires https origins and callback in production', () => {
-    expect(() => parseConfig({ ...validEnv, NODE_ENV: 'production' })).toThrow(
-      /APP_ORIGIN: Must use https/,
+    expect(() =>
+      parseConfig({ ...validEnv, NODE_ENV: 'production', APP_ORIGIN: 'http://app.example.test' }),
+    ).toThrow(/APP_ORIGIN: Must use https/);
+    // The local Docker release: plain http only on this machine.
+    expect(parseConfig({ ...validEnv, NODE_ENV: 'production' }).APP_ORIGIN).toBe(
+      'http://localhost:3000',
     );
+    expect(() =>
+      parseConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'http://localhost.evil.test',
+      }),
+    ).toThrow(/APP_ORIGIN: Must use https/);
     expect(() =>
       parseConfig({
         ...validEnv,

@@ -96,6 +96,7 @@ Schema changes during development: `pnpm --filter @tracegh/api db:migrate:dev`.
 | `pnpm test:integration` | API integration tests against PostgreSQL. `DATABASE_URL` must name a server where the user may `CREATE DATABASE`; each run creates, migrates and drops a temporary `tracegh_it_*` database |
 | `pnpm db:migrate` / `pnpm db:seed` | Apply migrations / seed synthetic demo accounts |
 | `pnpm db:up` / `pnpm db:down` | Local Docker PostgreSQL |
+| `pnpm release:up` / `pnpm release:down` / `pnpm release:logs` | Whole app on Docker (local release; see [docs/release.md](docs/release.md)) |
 
 Shared packages compile to `dist/`; root scripts build them first automatically.
 
@@ -355,7 +356,15 @@ plus a log scan), `apps/api/test/retention.integration-spec.ts`, and the browser
 `apps/web/e2e/security.spec.ts` (CSP, storage, no service worker) and
 `apps/web/e2e/performance.spec.ts` (MapLibre loads only on map pages, once).
 
+## Release (Phase 12)
+
+TraceGH is released as a **local Docker proof of concept**, not an internet deployment; real
+users are blocked until a privacy review. [docs/release.md](docs/release.md) covers setup,
+environment, health checks, the smoke test (`node infrastructure/scripts/smoke.mjs`), backups
+and restore, upgrade and rollback, what hosting would need, and known limitations.
+
 ## CI
 
-`.github/workflows/ci.yml` runs frozen install, format check, lint, typecheck, unit/e2e tests,
-integration tests against a PostgreSQL service container, and build.
+`.github/workflows/ci.yml` runs on pushes to `master` (and `main`) and on pull requests: frozen
+install, format check, lint, typecheck, unit/e2e tests, integration tests against a PostgreSQL
+service container, build, and the Playwright browser tests.

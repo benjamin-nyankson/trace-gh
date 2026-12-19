@@ -61,6 +61,7 @@ export class CreateScenarioDto {
   seed!: number;
 
   @ApiPropertyOptional({
+    example: 5,
     minimum: 1,
     maximum: SIMULATION_LIMITS.maxTowers,
     description: 'Defaults to the template.',
@@ -72,6 +73,7 @@ export class CreateScenarioDto {
   towerCount?: number;
 
   @ApiPropertyOptional({
+    example: 4,
     minimum: 1,
     maximum: SIMULATION_LIMITS.maxDevices,
     description: 'Defaults to the template.',
@@ -83,6 +85,7 @@ export class CreateScenarioDto {
   deviceCount?: number;
 
   @ApiPropertyOptional({
+    example: 120,
     minimum: SIMULATION_LIMITS.minTicks,
     maximum: SIMULATION_LIMITS.maxTicks,
     description: 'Length of the run. Defaults to the template (120).',
@@ -95,7 +98,7 @@ export class CreateScenarioDto {
 }
 
 export class SimulationScenarioSummary implements SimulationScenarioSummaryDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Dense urban grid' }) name!: string;
   @ApiProperty({ enum: SIMULATION_TEMPLATE_CODES }) template!: SimulationTemplate;
   @ApiProperty({ example: 1042 }) seed!: number;

@@ -35,7 +35,7 @@ export class NotificationQueryDto {
 }
 
 class Notification implements NotificationDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ enum: NOTIFICATION_TYPES, example: 'REPORT_REVIEWED' }) type!: NotificationType;
   @ApiProperty({
     type: 'object',
@@ -50,12 +50,14 @@ class Notification implements NotificationDto {
     },
   })
   payload!: NotificationPayloadDto;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) readAt!: string | null;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ example: null, type: String, format: 'date-time', nullable: true }) readAt!:
+    string | null;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) createdAt!: string;
 }
 
 class NotificationMeta implements NotificationPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  nextCursor!: string | null;
   @ApiProperty({ example: 20 }) limit!: number;
   @ApiProperty({ example: 3 }) unreadCount!: number;
 }

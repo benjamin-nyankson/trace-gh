@@ -83,6 +83,7 @@ export class ReviewDisputeDto {
   decision!: 'UPHOLD' | 'DISMISS';
 
   @ApiProperty({
+    example: 'Not enough detail to approve.',
     minLength: REPORT_LIMITS.decisionReasonMinLength,
     maxLength: REPORT_LIMITS.decisionReasonMaxLength,
     description: 'Required. The person who disputed sees it.',
@@ -104,16 +105,18 @@ export class ModerationSummaryResponse implements ApiSuccess<ModerationSummaryDt
 }
 
 class QueueItem implements ModerationQueueItemDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'RPT-7K2Q-49' }) reference!: string;
   @ApiProperty({ example: '+233 55 *** **56' }) maskedNumber!: string;
   @ApiProperty({ enum: REPORT_CATEGORY_CODES }) category!: ReportCategory;
-  @ApiProperty({ format: 'date-time' }) submittedAt!: string;
-  @ApiProperty({ description: 'The reporter asked for another review.' }) reReview!: boolean;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) submittedAt!: string;
+  @ApiProperty({ example: false, description: 'The reporter asked for another review.' })
+  reReview!: boolean;
 }
 
 class CursorMeta implements CursorPageMeta {
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', type: String, nullable: true })
+  nextCursor!: string | null;
   @ApiProperty({ example: 20 }) limit!: number;
 }
 
@@ -127,8 +130,8 @@ export class ModerationQueueResponse implements ApiSuccess<
 
 class PreviousReview {
   @ApiProperty({ enum: ['APPROVE', 'REJECT'] }) decision!: 'APPROVE' | 'REJECT';
-  @ApiProperty() reason!: string;
-  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({ example: 'Not enough detail to approve.' }) reason!: string;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) at!: string;
 }
 
 class NumberContext {
@@ -138,8 +141,18 @@ class NumberContext {
 }
 
 class ModerationReport extends QueueItem implements ModerationReportDto {
-  @ApiProperty({ description: 'Phone numbers already removed.' }) description!: string;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) incidentAt!: string | null;
+  @ApiProperty({
+    example: 'Caller said they were from my bank and asked for my mobile money PIN.',
+    description: 'Phone numbers already removed.',
+  })
+  description!: string;
+  @ApiProperty({
+    example: '2026-12-10T08:30:00.000Z',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  incidentAt!: string | null;
   @ApiProperty({ enum: GHANA_REGION_CODES, nullable: true }) regionCode!: GhanaRegionCode | null;
   @ApiProperty({ example: 1 }) redactedNumberCount!: number;
   @ApiProperty({ type: PreviousReview, nullable: true }) previousReview!: PreviousReview | null;
@@ -151,10 +164,10 @@ export class ModerationReportResponse implements ApiSuccess<ModerationReportDto>
 }
 
 class DisputeItem implements ModerationDisputeItemDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'DSP-4H7P-03' }) reference!: string;
   @ApiProperty({ example: '+233 27 *** **98' }) maskedNumber!: string;
-  @ApiProperty({ format: 'date-time' }) openedAt!: string;
+  @ApiProperty({ example: '2026-12-13T10:15:00.000Z', format: 'date-time' }) openedAt!: string;
   @ApiProperty({ example: 2 }) reportCount!: number;
   @ApiProperty({ enum: REPORT_CATEGORY_CODES, isArray: true }) categories!: ReportCategory[];
 }
@@ -170,7 +183,10 @@ class CoveredReport {
 }
 
 class ModerationDispute extends DisputeItem implements ModerationDisputeDto {
-  @ApiProperty() statement!: string;
+  @ApiProperty({
+    example: 'This number was reassigned to me in March; the reports are about the previous owner.',
+  })
+  statement!: string;
   @ApiProperty({ type: [CoveredReport] }) reports!: CoveredReport[];
 }
 
@@ -179,7 +195,7 @@ export class ModerationDisputeResponse implements ApiSuccess<ModerationDisputeDt
 }
 
 class DecisionResult {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'REJECTED' }) status!: string;
 }
 

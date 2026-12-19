@@ -1,6 +1,6 @@
 # TraceGH — Implementation progress
 
-Status: Phase 11 COMPLETE (security, privacy and performance review verified 2026-12-13). Waiting for the owner's approval before Phase 12. Real-user deployment blocked pending a privacy review.
+Status: Phase 12 COMPLETE (local Docker release verified 2026-12-19). Waiting for the owner's release approval. Real-user deployment blocked pending a privacy review.
 
 | Phase | Status | Validation | Approval |
 |---|---|---|---|
@@ -14,8 +14,8 @@ Status: Phase 11 COMPLETE (security, privacy and performance review verified 202
 | 8 Fraud intelligence | COMPLETE | format/lint/typecheck/test/build pass; 188 unit/e2e tests (validators 45, web 59, API 81, constants 3) + 121 integration tests (16 new fraud, 2 new schema) + 35 Playwright tests pass; clean-DB migration, legacy-data migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 9" (2026-12-13) |
 | 9 Synthetic lab | COMPLETE | format/lint/typecheck/test/build pass; 200 unit tests (validators 53, web 63, API 81, constants 3) + 132 integration tests (11 new lab) + 40 Playwright tests (5 new lab) pass; clean-DB migration, legacy-row migration and schema-drift checks pass; frozen-lockfile install pass | Approved via "phase 10" (2026-12-13) |
 | 10 Dashboard | COMPLETE | format/lint/typecheck/test/build pass; 210 unit tests (validators 53, web 72, API 82, constants 3) + 143 integration tests (9 new dashboard, 2 new trails) + 100 Playwright tests (60 new: 14 signed-in screens at 1440/390 in both themes with axe, plus 4 journeys) pass; clean-DB migration and schema-drift check pass; frozen-lockfile install pass | Approved via "phase 11" (2026-12-13) |
-| 11 Security/privacy | COMPLETE | format/lint/typecheck/test/build pass; 215 unit tests (validators 53, web 75, API 84, constants 3) + 155 integration tests (8 negative authorization, 4 retention new) + 113 Playwright tests (11 CSP/storage, 2 map performance new) pass; `pnpm audit` clean; frozen-lockfile install pass | Pending |
-| 12 Release | NOT_STARTED | Not run | Pending |
+| 11 Security/privacy | COMPLETE | format/lint/typecheck/test/build pass; 215 unit tests (validators 53, web 75, API 84, constants 3) + 155 integration tests (8 negative authorization, 4 retention new) + 113 Playwright tests (11 CSP/storage, 2 map performance new) pass; `pnpm audit` clean; frozen-lockfile install pass | Approved via "phase 12" (2026-12-19) |
+| 12 Release | COMPLETE | format/lint/typecheck/test/build pass; 215 unit + 155 integration + 113 Playwright tests pass; Swagger 73 routes verified; backup/restore exercise pass; smoke 14/14 on production builds and on the Docker release; GitHub CI not yet run (needs push) | Pending |
 
 ## Confirmed decisions
 TraceGH; Ghana; free POC; email/password + Google; dark and light, dark default; Claude Design all screens before integration; uploaded dashboard primary reference; phase-by-phase approval.
@@ -917,10 +917,86 @@ Privacy review not done (blocks real users); registration reveals whether an ema
 - Plain `git push` from this folder signs in as `benjamin-digicoast`, which can't write to the repository.
 
 ### User approval (actual message/date)
+"phase 12", 2026-12-19.
+
+### Next eligible phase
+Phase 12, Release (started 2026-12-19).
+
+---
+
+## Phase 12 record
+
+### Phase / status / date
+Phase 12, Release. COMPLETE, 2026-12-19. Released as a **local Docker proof of concept**, not an internet deployment. Real users stay blocked pending a privacy review.
+
+### Scope and acceptance criteria
+IMPLEMENTATION.md: "Run full CI and Playwright journeys, verify Swagger, deploy only if free terms verified, document environment and rollback, backup/restore exercise, smoke test. Acceptance: reproducible setup, all mandatory checks pass, known limitations documented, user approves release. If hosting unavailable deliver local Docker POC, not a false deployment claim."
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Full CI and Playwright journeys | PASS locally | Every CI step run locally on the final code: frozen install, format, lint, typecheck, unit, integration (155/155), build, Playwright (113/113). GitHub CI had never run because the workflow listened to `main` while the branch is `master`; fixed, but it only runs after the next push. |
+| Swagger verified | PASS | Built API in production mode: 73 operations, all with summaries, success and error responses, typed bodies, and security markers on every non-public route. 77 of 415 schema fields lacked examples; all now have one (re-checked: 0 missing). Docs return 404 in production unless `SWAGGER_ENABLED=true`. |
+| Deploy only if free terms verified | NOT DEPLOYED (as required) | No hosting accounts exist and real users are blocked pending a privacy review, so the release is the local Docker POC. `docs/release.md` section 7 lists what a hosted deployment would need. |
+| Reproducible setup | PASS | `pnpm release:up` builds images from the lockfile, migrates, loads the NCA allocation snapshot, then starts the API and web app (all ports on 127.0.0.1). |
+| Environment and rollback documented | PASS | `docs/release.md`: settings table, health checks, upgrade and rollback (forward-only migrations; restore the pre-upgrade backup if a release added one). |
+| Backup/restore exercise | PASS | `pg_dump` of a migrated production-mode database, restored with `pg_restore --exit-on-error` into a new database: users, migrations, audit and lab counts identical; 254 = 254 constraints; `prisma migrate status` up to date; the built API signed a user in from the restored copy (200). |
+| Smoke test | PASS | New `infrastructure/scripts/smoke.mjs` (14 checks through the web proxy: page + CSP, health, ready, no-store, CSRF, register, signed in, lookup, dashboard, lab scenario, admin refused, delete account, signed out). Production-mode builds: 14/14. Docker release (`http://localhost:3300`): 14/14. |
+| Known limitations documented | PASS | `docs/release.md` section 8, plus the Phase 11 threat model's unresolved risks. |
+| User approves release | Pending | |
+
+### Changed files
+- New: `infrastructure/docker/Dockerfile`, `.dockerignore`, `infrastructure/scripts/smoke.mjs`, `docs/release.md`.
+- Changed: `infrastructure/docker/docker-compose.yml` (release profile: `migrate`, `api`, `web`), `infrastructure/docker/.env.example` (release settings), `package.json` (`release:up`, `release:down`, `release:logs`), `.github/workflows/ci.yml` (runs on `master`), `apps/api/src/config/env.ts` and `env.spec.ts` (production allows plain http only for localhost), eight API DTO files (Swagger examples only), `README.md`, `PROGRESS.md`.
+
+### Migrations
+None. The latest migration is still `20261215090000_dashboard`.
+
+### Commands executed and exit codes (repository root)
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | 0 | |
+| `pnpm format:check` | 0 | |
+| `pnpm lint` | 1 → 0 | 2 `no-console` errors in the smoke script fixed |
+| `pnpm typecheck` | 0 | |
+| `pnpm test` | 0 | constants 3, validators 53, web 75, API 84 |
+| `pnpm build` | 0 | |
+| Integration (disposable PostgreSQL 18) | 0 | 155/155 |
+| `playwright test` | 0 | 113/113 in 3.1 min |
+| `prisma migrate deploy` (scratch DB) | 0 | 6 migrations |
+| `pg_dump` / `pg_restore` | 0 / 0 | See backup row |
+| `node infrastructure/scripts/smoke.mjs` (production builds) | 0 | 14/14 |
+| `docker compose -p tracegh-release-test … --profile app up -d --build --wait` | 0 | Images built from the lockfile (about 18 min on a slow connection); migrate applied 6 migrations and imported NCA-NNP-2021-11 (7 providers, 12 prefixes); API and web healthy |
+| `node infrastructure/scripts/smoke.mjs http://localhost:3300` (Docker) | 0 | 14/14; `/docs` 404 with Swagger off; CSP and `X-Frame-Options: DENY` present; containers run as user `node`; no secrets in logs |
+| `docker compose -p tracegh-release-test … down -v` | 0 | Test project removed; dev stack untouched |
+
+### Problems found and fixed
+- CI never ran on GitHub: it was set to `main`, the branch is `master`.
+- Readiness is `/v1/ready`, not `/ready`; the Docker health check was corrected before first use.
+- A local release runs in production mode on `http://localhost`, which the Phase 11 https rule refused. Production now accepts plain http only for `localhost`, `127.0.0.1` and `[::1]` (browsers treat these as secure); a look-alike host such as `localhost.evil.test` is still refused (unit tested).
+- Docker Desktop's engine failed twice during the phase (an API error, then a dropped connection during a slow package download); restarted by the owner.
+
+### Skipped checks and reasons
+- GitHub CI: needs a push.
+- Internet deployment: no hosting; privacy review outstanding.
+- Real phone GPS: no device setup.
+
+### Decisions and deviations (for owner review)
+1. **Release is local Docker only.**
+2. **http allowed in production for localhost only**, so the local release can run in production mode.
+3. **Images keep the whole workspace** (simple and reproducible, but about 1.3 GB each), including the Prisma CLI for migrations.
+4. **Allocation data is loaded by the `migrate` step** on every start (idempotent).
+5. **Swagger examples** added for every field; no behaviour change.
+6. **Demo accounts are not created in the release** unless you run the documented seed command.
+
+### Blockers / decisions requiring approval
+- Privacy review before any real users; hosting accounts if an internet deployment is wanted.
+- Carried over: email delivery; whether to hide `/design-system`; plain `git push` signs in as the wrong GitHub account.
+
+### User approval (actual message/date)
 Pending.
 
 ### Next eligible phase
-Phase 12, Release, only after you approve Phase 11.
+None: Phase 12 is the last phase. After your approval, the POC is released.
 
 ---
 

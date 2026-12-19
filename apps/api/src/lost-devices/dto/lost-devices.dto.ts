@@ -28,7 +28,11 @@ const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
 export class CreateLostDeviceDto {
-  @ApiProperty({ format: 'uuid', description: 'One of your own enrolled devices.' })
+  @ApiProperty({
+    example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f',
+    format: 'uuid',
+    description: 'One of your own enrolled devices.',
+  })
   @IsUUID()
   deviceId!: string;
 
@@ -46,6 +50,7 @@ export class CreateLostDeviceDto {
 
 export class UpdateLostDeviceDto {
   @ApiPropertyOptional({
+    example: 'Left in a taxi near Circle on Friday evening.',
     type: String,
     nullable: true,
     description: 'Replace the notes; an empty string or null clears them.',
@@ -67,6 +72,7 @@ export class UpdateLostDeviceDto {
   status?: LostDeviceStatus;
 
   @ApiPropertyOptional({
+    example: 'Found at home.',
     description: 'Short note when resolving, such as "Found, returned by the driver".',
     maxLength: LOST_DEVICE_LIMITS.resolutionNoteMaxLength,
   })
@@ -79,6 +85,7 @@ export class UpdateLostDeviceDto {
 
 export class ExportLostDeviceDto {
   @ApiPropertyOptional({
+    example: false,
     default: false,
     description:
       'Add the last recorded location (coordinates and accuracy) while it is still retained. Off by default.',
@@ -96,7 +103,7 @@ class TimelineEntry implements LostDeviceTimelineEntryDto {
 }
 
 class IncidentDevice {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ example: 'Work laptop' }) label!: string;
   @ApiProperty({ type: String, nullable: true, example: 'Edge on Windows' })
   platformLabel!: string | null;
@@ -104,10 +111,15 @@ class IncidentDevice {
 }
 
 class Incident implements LostDeviceIncidentDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: '7d9f1c2e-4b5a-4c3d-9e8f-1a2b3c4d5e6f', format: 'uuid' }) id!: string;
   @ApiProperty({ enum: LOST_DEVICE_STATUSES, example: 'OPEN' }) status!: LostDeviceStatus;
   @ApiProperty({ type: IncidentDevice }) device!: IncidentDevice;
-  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+  @ApiProperty({
+    example: 'Left in a taxi near Circle on Friday evening.',
+    type: String,
+    nullable: true,
+  })
+  notes!: string | null;
   @ApiProperty({ type: String, nullable: true, example: null }) resolutionNote!: string | null;
   @ApiProperty({ format: 'date-time', example: EXAMPLE_TIME }) createdAt!: string;
   @ApiProperty({ format: 'date-time', example: EXAMPLE_TIME }) updatedAt!: string;
@@ -130,7 +142,7 @@ class IncidentExport implements LostDeviceExportDto {
   @ApiProperty({ type: Incident }) incident!: Incident;
   @ApiProperty({ type: LocationPoint, nullable: true }) lastLocation!: LocationPoint | null;
   @ApiProperty({ example: false }) locationIncluded!: boolean;
-  @ApiProperty() disclaimer!: string;
+  @ApiProperty({ example: 'TraceGH cannot lock, wipe or locate a phone.' }) disclaimer!: string;
 }
 
 export class LostDeviceExportResponse implements ApiSuccess<LostDeviceExportDto> {

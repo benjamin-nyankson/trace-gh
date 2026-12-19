@@ -1,5 +1,6 @@
-# Local development infrastructure for TraceGH. Local use only; not a production deployment.
-# Usage (from repo root): cp infrastructure/docker/.env.example infrastructure/docker/.env && pnpm db:up
+# TraceGH on Docker. Local use only: every port is bound to this machine.
+# Database only (development):  pnpm db:up
+# Whole app (local release):    pnpm release:up   (needs the release settings in .env; see docs/release.md)
 name: tracegh
 
 services:
@@ -23,6 +24,73 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # ---- Local release (profile "app"): migrate once, then API and web ----
+  migrate:
+    profiles: [app]
+    build: &build
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: api
+    image: tracegh-api:local
+    environment: &api-env
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tracegh}?schema=public
+    # Apply migrations, then load the published NCA allocation snapshot (idempotent).
+    command:
+      - sh
+      - -c
+      - node_modules/.bin/prisma migrate deploy && node dist/numbers/import-allocations.cli.js
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    profiles: [app]
+    build: *build
+    image: tracegh-api:local
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      HOST: 0.0.0.0
+      PORT: 4000
+      APP_ORIGIN: http://localhost:${WEB_PORT:-3000}
+      API_ORIGIN: http://localhost:${API_PORT:-4000}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infrastructure/docker/.env}
+      REFRESH_SECRET: ${REFRESH_SECRET:?set REFRESH_SECRET in infrastructure/docker/.env}
+      NUMBER_HMAC_KEY: ${NUMBER_HMAC_KEY:?set NUMBER_HMAC_KEY in infrastructure/docker/.env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      TZ: UTC
+    ports:
+      - '127.0.0.1:${API_PORT:-4000}:4000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/v1/ready']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    profiles: [app]
+    build:
+      <<: *build
+      target: web
+    image: tracegh-web:local
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   tracegh-postgres:

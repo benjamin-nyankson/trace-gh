@@ -132,11 +132,17 @@ export const envSchema = z
           'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL must be set together',
       });
     }
-    // Secure, __Host- cookies and the OAuth redirect only work over HTTPS in production.
+    // Secure cookies and the OAuth redirect need HTTPS in production. Plain http is allowed
+    // only on this machine (localhost/127.0.0.1), which browsers treat as secure: that is
+    // the local Docker release, whose traffic never leaves the computer.
     for (const key of ['APP_ORIGIN', 'API_ORIGIN', 'GOOGLE_CALLBACK_URL'] as const) {
       const value = env[key];
-      if (env.NODE_ENV === 'production' && value && !value.startsWith('https://')) {
-        ctx.addIssue({ code: 'custom', path: [key], message: 'Must use https:// in production' });
+      if (env.NODE_ENV === 'production' && value && !isHttpsOrLoopback(value)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'Must use https:// in production (http only for localhost)',
+        });
       }
     }
     if (env.NODE_ENV === 'production' && env.COOKIE_SECURE === false) {
@@ -165,6 +171,20 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error(`Invalid API environment configuration: ${issues}`);
   }
   return result.data;
+}
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** True for https URLs, and for http URLs that point at this machine. */
+export function isHttpsOrLoopback(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** API docs default to on locally and off in production. */
