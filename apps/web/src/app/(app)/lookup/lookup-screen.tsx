@@ -6,8 +6,9 @@ import type { NumberLookupResultDto, PhoneNumberType } from '@tracegh/types';
 import { parseGhanaNumber } from '@tracegh/validators';
 import { Check, CircleHelp, Flag, Info, RotateCcw, Search, Timer, WifiOff, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SignalBadge } from '@/components/fraud/signal-badge';
+import { GHANA_REGIONS, GHANA_VIEWBOX } from '@/components/landing/ghana-shape';
 import { LookupHistoryCard } from '@/components/numbers/lookup-history-card';
 import { PHONE_ERRORS, PhoneField, phoneErrorFromApi } from '@/components/numbers/phone-field';
 import { PageHeader } from '@/components/shell/page-header';
@@ -37,6 +38,11 @@ const TYPE_LABEL: Record<PhoneNumberType, string> = {
   VOICEMAIL: 'Voicemail',
   UNKNOWN: 'Unknown',
 };
+
+/** Entrance delay for the staggered fade-up (CSS variable read by .lp-in). */
+function delay(seconds: number): CSSProperties {
+  return { '--d': `${String(seconds)}s` } as CSSProperties;
+}
 
 function clock(): number {
   return Date.now();
@@ -131,7 +137,8 @@ export function LookupScreen(): ReactNode {
       : null;
 
   return (
-    <div className="grid gap-4">
+    <div className="relative isolate grid gap-4 overflow-x-clip">
+      <div aria-hidden="true" className="lp-aurora opacity-50" />
       <PageHeader
         title="Phone Lookup"
         description="Check a Ghana number's format and original allocation. Never a location, owner or current carrier."
@@ -143,11 +150,32 @@ export function LookupScreen(): ReactNode {
       ) : null}
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-3">
-          <Card>
-            <CardHeader title="Look up a Ghana number" />
+          <section
+            aria-labelledby="lookup-h"
+            className="lp-in lp-welcome relative overflow-hidden rounded-xl border px-4 pt-4 pb-5 md:px-5"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox={GHANA_VIEWBOX}
+              className="pointer-events-none absolute -top-8 -right-4 h-[160%] opacity-[0.1] max-sm:hidden"
+              fill="none"
+            >
+              {GHANA_REGIONS.map((region) => (
+                <path key={region.name} d={region.d} stroke="var(--primary-fg)" strokeWidth="1.5" />
+              ))}
+            </svg>
+            <div className="relative mb-3">
+              <p className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-primary-fg/30 bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary-fg">
+                <Search aria-hidden="true" className="size-3" />
+                Format and original allocation
+              </p>
+              <h2 id="lookup-h" className="text-xl font-bold tracking-[-0.02em]">
+                Look up a <span className="lp-gradient-text">Ghana number</span>
+              </h2>
+            </div>
             <form
               noValidate
-              className="grid gap-3"
+              className="relative grid gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 submit();
@@ -203,9 +231,10 @@ export function LookupScreen(): ReactNode {
                 </Banner>
               ) : null}
             </form>
-          </Card>
+          </section>
           {result ? (
             <ResultCard
+              key={result.at}
               result={result.data}
               at={result.at}
               headingRef={resultRef}
@@ -218,7 +247,7 @@ export function LookupScreen(): ReactNode {
           ) : null}
         </div>
         <div className="grid gap-3">
-          <Card>
+          <Card className="lp-panel lp-in" style={delay(0.1)}>
             <CardHeader title="What a lookup can tell you" />
             <ul className="grid gap-2 text-sm">
               <Can yes>Whether the format is possible and valid</Can>
@@ -229,7 +258,7 @@ export function LookupScreen(): ReactNode {
               <Can>Where the phone is</Can>
             </ul>
           </Card>
-          <Card>
+          <Card className="lp-panel lp-in" style={delay(0.18)}>
             <CardHeader title="Lookup allowance" description="Proposed limits per account" />
             <p className="text-sm">
               <b>{PROPOSED_LOOKUP_RATE_LIMITS.perMinute}</b> lookups per minute and{' '}
@@ -237,7 +266,9 @@ export function LookupScreen(): ReactNode {
               nobody can work through number ranges.
             </p>
           </Card>
-          <LookupHistoryCard />
+          <div className="lp-in" style={delay(0.26)}>
+            <LookupHistoryCard />
+          </div>
         </div>
       </div>
     </div>
@@ -248,9 +279,13 @@ function Can({ yes = false, children }: { yes?: boolean; children: ReactNode }):
   return (
     <li className="flex items-start gap-2">
       {yes ? (
-        <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary-fg" />
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/25 text-primary-fg ring-1 ring-primary-fg/30">
+          <Check aria-hidden="true" className="size-3" />
+        </span>
       ) : (
-        <X aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted" />
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-inset text-muted ring-1 ring-border">
+          <X aria-hidden="true" className="size-3" />
+        </span>
       )}
       <span>
         <span className="sr-only">{yes ? 'Shown: ' : 'Never shown: '}</span>
@@ -275,14 +310,14 @@ function ResultCard({
 }): ReactNode {
   const yesNo = (v: boolean): string => (v ? 'Yes' : 'No');
   return (
-    <Card aria-live="polite">
-      <p className="text-xs font-semibold tracking-[0.06em] text-muted uppercase">
+    <Card aria-live="polite" className="lp-panel lp-in">
+      <p className="text-xs font-semibold tracking-[0.06em] text-primary-fg uppercase">
         Lookup result · {formatTime(at)}
       </p>
       <h2
         ref={headingRef}
         tabIndex={-1}
-        className="mt-1 text-2xl font-semibold tabular-nums outline-none"
+        className="mt-1 text-[28px] leading-9 font-extrabold tracking-[-0.02em] tabular-nums outline-none"
       >
         {r.nationalFormat}
       </h2>

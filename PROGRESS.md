@@ -1003,6 +1003,8 @@ Post-release change (2026-12-19, owner request "make the login and register page
 
 Post-release change (2026-12-19, owner request "make the overview page match the new landing page"): Overview (screen 05) restyled within the approved layout: welcome band with quick actions (Look up a number, Check for scam reports, Share my location), aurora background, staggered entrance, gradient KPI icon chips (`KpiCard variant="glow"`; other screens unchanged), cards with a hover glow. All figures still come from the account or moderated totals; nothing new is shown. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass, including axe on `/overview` in both themes at 1440 and 390.
 
+Post-release change (2026-12-19, owner request "make the phone lookup page match the new landing page"): Phone Lookup (screens 06–07) restyled within the approved layout: search panel styled like the landing hero (pill, gradient heading, faint Ghana outline), larger result number, result and side cards with entrance animation and hover glow, check/cross chips in "What a lookup can tell you". Labels, limits, disclaimers and data unchanged. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass, including axe on `/lookup` in both themes at 1440 and 390 and the lookup journey. Release rebuild of the Overview change failed on a temporary npm registry outage inside Docker (exit 17); the running release is still the previous build.
+
 ### Next eligible phase
 None: all phases are complete. Open items before any real users: privacy review, email delivery, hosting accounts, and whether to hide `/design-system`.
 
