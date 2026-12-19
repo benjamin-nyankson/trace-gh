@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { RECOVERY_POINTS } from '@/components/auth/auth-points';
 import { AuthLayout } from '@/components/shell/auth-layout';
 import { buttonVariants } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = { title: 'Account recovery' };
 
@@ -20,11 +19,13 @@ export default function RecoverPage(): ReactNode {
         <ArrowLeft aria-hidden="true" className="size-4" />
         Back to sign in
       </Link>
-      <Card className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <span className="grid size-10 place-items-center rounded-full border border-border bg-inset text-warning">
           <MailX aria-hidden="true" className="size-5" />
         </span>
-        <h1 className="text-xl font-semibold">Password reset isn&apos;t available in this demo</h1>
+        <h1 className="text-2xl font-bold tracking-[-0.02em]">
+          Password reset isn&apos;t available in this demo
+        </h1>
         <p className="text-muted">
           This proof of concept has no email service set up, so we can&apos;t send you a reset link.
           We won&apos;t pretend to send one.
@@ -45,7 +46,7 @@ export default function RecoverPage(): ReactNode {
         <p className="text-xs text-muted">
           Code <code className="font-mono">EMAIL_DELIVERY_NOT_CONFIGURED</code>
         </p>
-      </Card>
+      </div>
     </AuthLayout>
   );
 }

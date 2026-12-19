@@ -59,7 +59,7 @@ export function RegisterForm(): ReactNode {
   return (
     <>
       <div>
-        <h1 className="text-xl font-semibold">Create your account</h1>
+        <h1 className="text-2xl font-bold tracking-[-0.02em]">Create your account</h1>
         <p className="text-muted">
           Already have one? <Link href="/login">Sign in</Link>
         </p>

@@ -999,6 +999,8 @@ Post-release (2026-12-19): started with `pnpm release:up` on ports 3000/4000; sm
 
 Post-release change (2026-12-19, owner request "make the landing page more intuitive and nice, add animations or 3D"): screen 01 refreshed. New 3D hero (tilted Ghana region map drawn from the bundled geoBoundaries outline, floating example cards, pointer tilt), "How sharing works" steps, tilt cards, scroll reveals and an animated call to action. CSS and React only, no new dependencies. Copy, safeguards and claims unchanged; all example values stay labelled as examples. Motion is off for reduced-motion users and for touch tilt. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass; axe WCAG 2.1 AA on `/` in both themes at 1440 and 390: 0 violations, no horizontal overflow. Deviation from the approved screen 01 layout, for owner review.
 
+Post-release change (2026-12-19, owner request "make the login and register pages match the new landing page"): the shared sign-in/register/recovery layout (screens 02–04) restyled to match: aurora background, compact 3D map, animated privacy points, form in a frosted card, bolder headings, "Back to home" link. Logo links now keep their visible text in the accessible name (axe label-content-name-mismatch fixed). Forms, validation and messages unchanged. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass; axe WCAG 2.1 AA on `/`, `/login`, `/register`, `/recover` in both themes at 1440 and 390: 16 scans, 0 violations, no horizontal overflow.
+
 ### Next eligible phase
 None: all phases are complete. Open items before any real users: privacy review, email delivery, hosting accounts, and whether to hide `/design-system`.
 

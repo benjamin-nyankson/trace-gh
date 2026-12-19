@@ -13,14 +13,19 @@ const BEACON = { x: 246, y: 450 };
  * what each tool returns. Purely decorative (one image label for screen readers); every value
  * shown is an example, never data.
  */
-export function HeroScene(): ReactNode {
+export function HeroScene({
+  compact = false,
+}: {
+  /** Smaller scene with fewer cards, for the sign-in and register side panel. */
+  compact?: boolean;
+}): ReactNode {
   const { ref, onPointerMove, onPointerLeave } = useTilt<HTMLDivElement>(7);
   return (
     <div
       ref={ref}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
-      className="lp-stage"
+      className={compact ? 'lp-stage lp-stage-compact' : 'lp-stage'}
       role="img"
       aria-label="Illustration: a map of Ghana's regions with example cards for a number lookup, a report signal and a location share you control."
     >

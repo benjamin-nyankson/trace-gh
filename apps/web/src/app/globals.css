@@ -415,6 +415,62 @@
   }
 }
 
+/* Sign-in, register and recovery (match the landing page) */
+.lp-in {
+  animation: lp-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: var(--d, 0s);
+}
+.lp-auth-card {
+  position: relative;
+  padding: 1.5rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in oklab, var(--border-strong) 55%, transparent);
+  background: color-mix(in oklab, var(--surface) 84%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 30px 70px -35px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 color-mix(in oklab, var(--text) 6%, transparent);
+}
+.lp-auth-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--primary-fg), var(--accent-fg), transparent);
+}
+@media (max-width: 480px) {
+  .lp-auth-card {
+    padding: 1.1rem;
+  }
+}
+.lp-stage-compact {
+  max-width: 300px;
+}
+.lp-stage-compact .lp-card-lookup,
+.lp-stage-compact .lp-card-beacon {
+  display: none;
+}
+.lp-stage-compact .lp-card-signal {
+  top: 12%;
+  right: -8%;
+  transform: translateZ(70px);
+}
+.lp-stage-compact .lp-card-share {
+  bottom: 4%;
+  left: -8%;
+  transform: translateZ(100px);
+}
+@keyframes lp-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
 /* Cards that tilt toward the pointer */
 .lp-tilt {
   --rx: 0deg;

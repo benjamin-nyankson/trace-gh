@@ -100,7 +100,7 @@ export function LoginForm(): ReactNode {
   return (
     <>
       <div>
-        <h1 className="text-xl font-semibold">Sign in</h1>
+        <h1 className="text-2xl font-bold tracking-[-0.02em]">Sign in</h1>
         <p className="text-muted">
           New to TraceGH? <Link href="/register">Create an account</Link>
         </p>
