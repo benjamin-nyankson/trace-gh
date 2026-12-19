@@ -18,13 +18,15 @@ import {
   Smartphone,
   Timer,
   UserPlus,
+  ArrowRight,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Donut } from '@/components/charts/donut';
 import { SIGNAL_STYLE } from '@/components/fraud/signal-badge';
+import { GHANA_REGIONS, GHANA_VIEWBOX } from '@/components/landing/ghana-shape';
 import { GhanaMap } from '@/components/map/ghana-map';
 import { SHARING_LEGEND as LEGEND } from '@/components/map/sharing-legend';
 import { NotificationLine } from '@/components/notifications/notification-line';
@@ -62,6 +64,17 @@ const ACTIVITY_TITLE: Record<DashboardActivityDto['type'], (subject: string) => 
   SHARE_INVITED: (s) => `Started a share from ${s}`,
   DEVICE_ENROLLED: (s) => `Enrolled ${s}`,
 };
+
+/** Entrance delay for the staggered fade-up (CSS variable read by .lp-in). */
+function delay(seconds: number): CSSProperties {
+  return { '--d': `${String(seconds)}s` } as CSSProperties;
+}
+
+const QUICK_ACTIONS = [
+  { href: '/lookup', label: 'Look up a number', icon: Search, primary: true },
+  { href: '/fraud', label: 'Check for scam reports', icon: ShieldAlert, primary: false },
+  { href: '/live/share', label: 'Share my location', icon: Radio, primary: false },
+] as const;
 
 function PanelSkeleton({ rows = 4 }: { rows?: number }): ReactNode {
   return (
@@ -251,8 +264,11 @@ export function OverviewScreen(): ReactNode {
     void dashboard.refetch();
   };
 
+  const firstName = profile.displayName.trim().split(/\s+/)[0] ?? profile.displayName;
+
   return (
-    <>
+    <div className="relative isolate flex flex-col gap-3 overflow-x-clip">
+      <div aria-hidden="true" className="lp-aurora opacity-50" />
       <PageHeader
         title="Overview"
         description="Your lookups, consented sharing and safety signals"
@@ -271,20 +287,71 @@ export function OverviewScreen(): ReactNode {
       ) : null}
 
       <section
+        aria-labelledby="welcome-h"
+        className="lp-in lp-welcome relative overflow-hidden rounded-xl border px-4 py-4 md:px-5"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox={GHANA_VIEWBOX}
+          className="pointer-events-none absolute -top-6 right-2 h-[150%] opacity-[0.12] max-sm:hidden"
+          fill="none"
+        >
+          {GHANA_REGIONS.map((region) => (
+            <path key={region.name} d={region.d} stroke="var(--primary-fg)" strokeWidth="1.5" />
+          ))}
+        </svg>
+        <div className="relative flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-[1_1_280px]">
+            <p className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-primary-fg/30 bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary-fg">
+              <span
+                aria-hidden="true"
+                className="size-1.5 animate-pulse-dot rounded-full bg-primary-fg"
+              />
+              Your safety dashboard
+            </p>
+            <h2 id="welcome-h" className="text-xl font-bold tracking-[-0.02em]">
+              Welcome back, <span className="lp-gradient-text">{firstName}</span>
+            </h2>
+            <p className="text-pretty text-muted">
+              Check a number, see moderated reports, or share your location with someone you trust.
+            </p>
+          </div>
+          <nav aria-label="Quick actions" className="flex flex-wrap gap-2 max-sm:w-full">
+            {QUICK_ACTIONS.map(({ href, label, icon: Icon, primary }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`${buttonVariants(primary ? { variant: 'primary' } : {})} group max-sm:flex-[1_1_100%]`}
+              >
+                <Icon aria-hidden="true" className="size-4" />
+                {label}
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </section>
+
+      <section
         aria-label="Key figures"
         className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6"
       >
-        {kpis.map((kpi) =>
+        {kpis.map((kpi, i) =>
           loading ? (
             <Skeleton key={kpi.label} className="h-24" />
           ) : (
-            <KpiCard
-              key={kpi.label}
-              label={kpi.label}
-              icon={kpi.icon}
-              value={kpi.value}
-              note={kpi.note}
-            />
+            <div key={kpi.label} className="lp-in" style={delay(0.08 + i * 0.05)}>
+              <KpiCard
+                variant="glow"
+                label={kpi.label}
+                icon={kpi.icon}
+                value={kpi.value}
+                note={kpi.note}
+              />
+            </div>
           ),
         )}
       </section>
@@ -293,7 +360,7 @@ export function OverviewScreen(): ReactNode {
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-        <Card className="flex flex-col p-0">
+        <Card className="lp-panel lp-in flex flex-col p-0" style={delay(0.3)}>
           <CardHeader
             className="mb-0 px-4 pt-3.5 pb-3"
             title="Ghana · authorized shared locations"
@@ -317,7 +384,7 @@ export function OverviewScreen(): ReactNode {
         </Card>
 
         <div className="grid content-start gap-3">
-          <Card>
+          <Card className="lp-panel lp-in" style={delay(0.38)}>
             <CardHeader
               title="Active sharing"
               description="Consented sessions · stop any time"
@@ -365,7 +432,7 @@ export function OverviewScreen(): ReactNode {
               </ul>
             )}
           </Card>
-          <Card>
+          <Card className="lp-panel lp-in" style={delay(0.46)}>
             <CardHeader title="Recent activity" description="Your account · Africa/Accra time" />
             {loading ? (
               <PanelSkeleton />
@@ -405,7 +472,7 @@ export function OverviewScreen(): ReactNode {
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <Card>
+        <Card className="lp-panel lp-in" style={delay(0.56)}>
           <CardHeader
             title="Original allocation of my lookups"
             description={
@@ -440,7 +507,7 @@ export function OverviewScreen(): ReactNode {
             </>
           )}
         </Card>
-        <Card>
+        <Card className="lp-panel lp-in" style={delay(0.62)}>
           <CardHeader
             title="Moderated report categories"
             description="Platform-wide · approved reports"
@@ -474,7 +541,7 @@ export function OverviewScreen(): ReactNode {
             </>
           )}
         </Card>
-        <Card>
+        <Card className="lp-panel lp-in" style={delay(0.68)}>
           <CardHeader
             title="Report signals in my lookups"
             description="Last 7 days · allegations, not proof"
@@ -504,7 +571,7 @@ export function OverviewScreen(): ReactNode {
             />
           )}
         </Card>
-        <Card>
+        <Card className="lp-panel lp-in" style={delay(0.74)}>
           <CardHeader
             title="Recent alerts"
             description="Safe events only · no locations"
@@ -536,6 +603,6 @@ export function OverviewScreen(): ReactNode {
           )}
         </Card>
       </div>
-    </>
+    </div>
   );
 }

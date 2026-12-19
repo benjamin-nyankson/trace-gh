@@ -1001,6 +1001,8 @@ Post-release change (2026-12-19, owner request "make the landing page more intui
 
 Post-release change (2026-12-19, owner request "make the login and register pages match the new landing page"): the shared sign-in/register/recovery layout (screens 02–04) restyled to match: aurora background, compact 3D map, animated privacy points, form in a frosted card, bolder headings, "Back to home" link. Logo links now keep their visible text in the accessible name (axe label-content-name-mismatch fixed). Forms, validation and messages unchanged. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass; axe WCAG 2.1 AA on `/`, `/login`, `/register`, `/recover` in both themes at 1440 and 390: 16 scans, 0 violations, no horizontal overflow.
 
+Post-release change (2026-12-19, owner request "make the overview page match the new landing page"): Overview (screen 05) restyled within the approved layout: welcome band with quick actions (Look up a number, Check for scam reports, Share my location), aurora background, staggered entrance, gradient KPI icon chips (`KpiCard variant="glow"`; other screens unchanged), cards with a hover glow. All figures still come from the account or moderated totals; nothing new is shown. Checks: format, lint, typecheck, unit (215), build, Playwright 113/113 pass, including axe on `/overview` in both themes at 1440 and 390.
+
 ### Next eligible phase
 None: all phases are complete. Open items before any real users: privacy review, email delivery, hosting accounts, and whether to hide `/design-system`.
 
